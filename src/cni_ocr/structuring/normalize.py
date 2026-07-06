@@ -1,0 +1,77 @@
+"""Croisement des valeurs OCR (recto/verso) avec la zone MRZ.
+
+La MRZ porte ses propres chiffres de contrôle (ICAO 9303) alors que les champs
+imprimés OCRisés n'en ont aucun: en cas de désaccord, on fait confiance à la
+MRZ uniquement si son check digit associé est valide, sinon on conserve la
+valeur OCR et on signale le désaccord (`warnings`) plutôt que de trancher
+silencieusement.
+"""
+from __future__ import annotations
+
+from cni_ocr.mrz.td1 import Td1ParseResult
+
+
+def cross_validate(
+    recto: dict[str, object], verso: dict[str, object], mrz: Td1ParseResult
+) -> list[str]:
+    """Complète/corrige `recto` et `verso` en place à partir de la MRZ et
+    renvoie la liste des avertissements (désaccords, champs MRZ invalides)."""
+    warnings: list[str] = []
+
+    if mrz.erreurs:
+        warnings.extend(f"MRZ: {erreur}" for erreur in mrz.erreurs)
+
+    _cross_check_numero_cni(recto, mrz, warnings)
+    _cross_check_sexe(recto, mrz, warnings)
+    _cross_check_date_expiration(recto, mrz, warnings)
+
+    if not verso.get("nin") and mrz.optionnel1:
+        verso["nin"] = mrz.optionnel1
+
+    return warnings
+
+
+def _cross_check_numero_cni(recto: dict[str, object], mrz: Td1ParseResult, warnings: list[str]) -> None:
+    ocr_value = recto.get("numero_cni")
+    mrz_value = mrz.numero_document or None
+
+    if ocr_value and mrz_value and ocr_value != mrz_value:
+        if mrz.numero_document_valide:
+            warnings.append(
+                f"numero_cni: désaccord OCR ({ocr_value}) / MRZ ({mrz_value}), MRZ retenu (checksum valide)"
+            )
+            recto["numero_cni"] = mrz_value
+        else:
+            warnings.append(
+                f"numero_cni: désaccord OCR ({ocr_value}) / MRZ ({mrz_value}), OCR conservé (checksum MRZ invalide)"
+            )
+    elif not ocr_value and mrz_value and mrz.numero_document_valide:
+        recto["numero_cni"] = mrz_value
+
+
+def _cross_check_sexe(recto: dict[str, object], mrz: Td1ParseResult, warnings: list[str]) -> None:
+    ocr_value = recto.get("sexe")
+    mrz_value = mrz.sexe
+
+    if ocr_value and mrz_value and ocr_value != mrz_value:
+        warnings.append(f"sexe: désaccord OCR ({ocr_value}) / MRZ ({mrz_value}), OCR conservé")
+    elif not ocr_value and mrz_value:
+        recto["sexe"] = mrz_value
+
+
+def _cross_check_date_expiration(recto: dict[str, object], mrz: Td1ParseResult, warnings: list[str]) -> None:
+    ocr_value = recto.get("date_expiration")
+    mrz_value = mrz.date_expiration
+
+    if ocr_value and mrz_value and ocr_value != mrz_value:
+        if mrz.date_expiration_valide:
+            warnings.append(
+                f"date_expiration: désaccord OCR ({ocr_value}) / MRZ ({mrz_value}), MRZ retenu (checksum valide)"
+            )
+            recto["date_expiration"] = mrz_value
+        else:
+            warnings.append(
+                f"date_expiration: désaccord OCR ({ocr_value}) / MRZ ({mrz_value}), OCR conservé (checksum MRZ invalide)"
+            )
+    elif not ocr_value and mrz_value and mrz.date_expiration_valide:
+        recto["date_expiration"] = mrz_value

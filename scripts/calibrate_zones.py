@@ -1,4 +1,4 @@
-"""Outil interactif de calibrage des zones de crop (RECTO_ZONES / VERSO_ZONES / MRZ_ZONE).
+"""Outil interactif de calibrage des zones de crop (RECTO_ZONES / VERSO_ZONES / MRZ_LINE_ZONES).
 
 Affiche l'image prétraitée (redressée, largeur canonique) et laisse dessiner un
 rectangle à la souris pour chaque champ demandé. Imprime les coordonnées

@@ -1,10 +1,15 @@
 """Configuration centrale du pipeline: chemins Tesseract, connexion DB, zones de crop.
 
 Les zones sont exprimées en coordonnées relatives (0.0-1.0) par rapport à une image
-recadrée et redressée à une largeur canonique (voir preprocessing.image_ops.resize_canonical),
+redimensionnée à une largeur canonique (voir preprocessing.image_ops.resize_canonical),
 pour rester valides quelle que soit la résolution d'origine de la photo/scan.
-Elles seront calibrées via scripts/calibrate_zones.py une fois de vraies images disponibles ;
-les valeurs ci-dessous sont des placeholders à ajuster au jour 1.
+
+Calibrées visuellement (grille de repères superposée) sur data/samples/{recto,verso}/
+sample01_*.jpeg — le seul échantillon disponible au jour 0. Ces coordonnées sont donc
+optimisées pour ce cadrage précis (photo recto/verso bien alignée, carte occupant la
+quasi-totalité du cadre) ; il faudra les élargir légèrement (marge de tolérance) ou les
+recalibrer par échantillon si les futures photos sont cadrées différemment — point à
+vérifier dès qu'un 2e jeu d'images sera disponible.
 """
 from __future__ import annotations
 
@@ -35,30 +40,33 @@ class RelativeZone(NamedTuple):
     y1: float
 
 
-# Placeholders — à recalibrer avec scripts/calibrate_zones.py sur les vraies images (jour 1).
 RECTO_ZONES: dict[str, RelativeZone] = {
-    "numero_cni": RelativeZone(0.55, 0.08, 0.98, 0.15),
-    "prenom": RelativeZone(0.35, 0.20, 0.90, 0.27),
-    "nom": RelativeZone(0.35, 0.13, 0.90, 0.20),
-    "sexe": RelativeZone(0.35, 0.27, 0.55, 0.33),
-    "taille": RelativeZone(0.60, 0.27, 0.90, 0.33),
-    "lieu_naissance": RelativeZone(0.35, 0.33, 0.90, 0.40),
-    "date_delivrance": RelativeZone(0.35, 0.40, 0.65, 0.46),
-    "date_expiration": RelativeZone(0.65, 0.40, 0.98, 0.46),
-    "centre_enregistrement": RelativeZone(0.35, 0.46, 0.98, 0.53),
-    "adresse_domicile": RelativeZone(0.35, 0.53, 0.98, 0.62),
+    "numero_cni": RelativeZone(0.33, 0.225, 0.75, 0.285),
+    "prenom": RelativeZone(0.33, 0.325, 0.62, 0.380),
+    "nom": RelativeZone(0.33, 0.405, 0.60, 0.460),
+    "sexe": RelativeZone(0.590, 0.499, 0.625, 0.540),
+    "taille": RelativeZone(0.700, 0.499, 0.805, 0.540),
+    "lieu_naissance": RelativeZone(0.330, 0.591, 0.425, 0.628),
+    "date_delivrance": RelativeZone(0.330, 0.671, 0.480, 0.714),
+    "date_expiration": RelativeZone(0.595, 0.671, 0.735, 0.714),
+    "centre_enregistrement": RelativeZone(0.33, 0.750, 0.85, 0.810),
+    "adresse_domicile": RelativeZone(0.33, 0.845, 0.72, 0.905),
 }
 
 VERSO_ZONES: dict[str, RelativeZone] = {
-    "code_pays": RelativeZone(0.05, 0.05, 0.25, 0.11),
-    "numero_electeur": RelativeZone(0.30, 0.05, 0.75, 0.11),
-    "region": RelativeZone(0.05, 0.12, 0.50, 0.18),
-    "departement": RelativeZone(0.50, 0.12, 0.98, 0.18),
-    "arrondissement": RelativeZone(0.05, 0.19, 0.50, 0.25),
-    "commune": RelativeZone(0.50, 0.19, 0.98, 0.25),
-    "lieu_vote": RelativeZone(0.05, 0.26, 0.60, 0.32),
-    "bureau": RelativeZone(0.60, 0.26, 0.98, 0.32),
-    "nin": RelativeZone(0.05, 0.33, 0.50, 0.39),
+    "code_pays": RelativeZone(0.05, 0.095, 0.13, 0.135),
+    "numero_electeur": RelativeZone(0.28, 0.150, 0.52, 0.205),
+    "region": RelativeZone(0.05, 0.225, 0.23, 0.265),
+    "departement": RelativeZone(0.45, 0.245, 0.68, 0.290),
+    "arrondissement": RelativeZone(0.05, 0.330, 0.32, 0.375),
+    "commune": RelativeZone(0.05, 0.415, 0.22, 0.460),
+    "lieu_vote": RelativeZone(0.05, 0.500, 0.48, 0.540),
+    "bureau": RelativeZone(0.65, 0.500, 0.78, 0.540),
+    "nin": RelativeZone(0.40, 0.585, 0.68, 0.625),
 }
 
-MRZ_ZONE = RelativeZone(0.02, 0.80, 0.98, 1.00)
+MRZ_LINE_ZONES: dict[str, RelativeZone] = {
+    "ligne1": RelativeZone(0.02, 0.665, 0.99, 0.722),
+    "ligne2": RelativeZone(0.02, 0.743, 0.99, 0.803),
+    "ligne3": RelativeZone(0.02, 0.820, 0.99, 0.880),
+}

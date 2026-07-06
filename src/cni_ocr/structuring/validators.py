@@ -10,7 +10,7 @@ from __future__ import annotations
 import datetime as dt
 import re
 
-NUMERO_CNI_RE = re.compile(r"^\d{10,15}$")
+NUMERO_CNI_RE = re.compile(r"^\d{10,20}$")  # VARCHAR(20) en base ; carte CEDEAO réelle = 17 chiffres
 SEXE_VALIDES = {"M", "F"}
 
 _DATE_SEPARATORS_RE = re.compile(r"[.\-\s]")
@@ -62,13 +62,29 @@ def parse_date_fr(raw: str | None) -> dt.date | None:
         return None
 
 
+_TAILLE_CM_RE = re.compile(r"^(\d{2,3})\s*cm$")
+_TAILLE_M_RE = re.compile(r"^(\d)[.,](\d{1,2})$")
+
+
 def parse_taille(raw: str | None) -> float | None:
-    """Convertit une taille OCR (ex. '1,75' ou '1.75') en mètres (NUMERIC(3,2))."""
+    """Convertit une taille OCR en mètres (NUMERIC(3,2) -> 2 décimales).
+
+    Gère les deux formats rencontrés sur les CNI sénégalaises : centimètres
+    explicites ('185cm', '185 cm') et mètres à virgule ('1,85'). Une valeur
+    en centimètres est divisée par 100 avant validation de plage.
+    """
     if raw is None:
         return None
-    candidate = raw.strip().replace(",", ".")
-    try:
-        value = float(candidate)
-    except ValueError:
-        return None
-    return value if 0.5 <= value <= 2.5 else None
+    candidate = raw.strip().lower().replace(" ", "")
+
+    match_cm = _TAILLE_CM_RE.match(candidate)
+    if match_cm:
+        value = int(match_cm.group(1)) / 100
+        return value if 0.5 <= value <= 2.5 else None
+
+    match_m = _TAILLE_M_RE.match(candidate.replace(",", "."))
+    if match_m:
+        value = float(f"{match_m.group(1)}.{match_m.group(2)}")
+        return value if 0.5 <= value <= 2.5 else None
+
+    return None

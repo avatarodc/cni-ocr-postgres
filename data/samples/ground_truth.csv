@@ -1,1 +1,2 @@
 image_id,numero_cni,prenom,nom,sexe,taille,lieu_naissance,date_delivrance,date_expiration,centre_enregistrement,adresse_domicile,code_pays,numero_electeur,region,departement,arrondissement,commune,lieu_vote,bureau,nin,mrz_ligne1,mrz_ligne2,mrz_ligne3
+sample01,10119980302000037,MAMADOU,GUEYE,M,1.85,MBAO,2017-02-18,2027-02-17,COMMISSARIAT DU POINT E,KEUR MBAYE FALL,SEN,102529882,DAKAR,PIKINE,THIAROYE,MBAO,ECOLE KEUR MBAYE FALL,16,1 769 1998 00087,I<SEN101199803<020000378<<<<<<,9803020M2702179SEN<<<<<<<<<<<2,GUEYE<<MAMADOU<<<<<<<<<<<<<<<<<

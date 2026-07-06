@@ -58,5 +58,11 @@ def test_parse_taille_accepts_comma_decimal():
     assert parse_taille("1,75") == 1.75
 
 
+def test_parse_taille_accepts_centimeters_from_ocr():
+    assert parse_taille("185cm") == 1.85
+    assert parse_taille("185 cm") == 1.85
+
+
 def test_parse_taille_rejects_out_of_range():
     assert parse_taille("12,0") is None
+    assert parse_taille("999cm") is None

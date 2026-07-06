@@ -1,0 +1,23 @@
+image_id,champ,attendu,extrait,complet,correct
+sample01,numero_cni,10119980302000037,10119980302000037,True,True
+sample01,prenom,MAMADOU,MAMADOU,True,True
+sample01,nom,GUEYE,GUEYE,True,True
+sample01,sexe,M,M,True,True
+sample01,taille,1.85,1.85,True,True
+sample01,lieu_naissance,MBAO,MBAO,True,True
+sample01,date_delivrance,2017-02-18,2017-02-18,True,True
+sample01,date_expiration,2027-02-17,2027-02-17,True,True
+sample01,centre_enregistrement,COMMISSARIAT DU POINT E,COMMISSARIAT DUPOINTE,True,False
+sample01,adresse_domicile,KEUR MBAYE FALL,KEUR MBAYE FALL,True,True
+sample01,code_pays,SEN,SEN,True,True
+sample01,numero_electeur,102529882,102529882,True,True
+sample01,region,DAKAR,DAKAR,True,True
+sample01,departement,PIKINE,PIKINE,True,True
+sample01,arrondissement,THIAROYE,THIAROYE,True,True
+sample01,commune,MBAO,MBAO,True,True
+sample01,lieu_vote,ECOLE KEUR MBAYE FALL,ECOI F KFIIR MRAYE FAII,True,False
+sample01,bureau,16,2,True,False
+sample01,nin,1 769 1998 00087,1769 1998 00087,True,False
+sample01,mrz_ligne1,I<SEN101199803<020000378<<<<<<,T<SFEN101199803<020000378<<<<<<,True,False
+sample01,mrz_ligne2,9803020M2702179SEN<<<<<<<<<<<2,9803020M2702179SEN<<<<<<<<<<<2,True,True
+sample01,mrz_ligne3,GUEYE<<MAMADOU<<<<<<<<<<<<<<<<<,GUEYE<<MAMADOUX<<<<<<<<<<<<<<<,True,False
