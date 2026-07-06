@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+*.pyc
+.env
+tessdata/
+*.egg-info/
+.pytest_cache/
+data/samples/recto/*
+data/samples/verso/*
+!data/samples/recto/.gitkeep
+!data/samples/verso/.gitkeep
+report/*.pdf

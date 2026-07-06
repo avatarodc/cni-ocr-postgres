@@ -1,0 +1,13 @@
+opencv-python-headless
+numpy
+Pillow
+pytesseract
+fastapi
+uvicorn[standard]
+python-multipart
+sqlalchemy>=2.0
+psycopg2-binary
+pydantic>=2
+python-dateutil
+python-dotenv
+pytest
