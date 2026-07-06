@@ -45,6 +45,23 @@ uvicorn api.main:app --reload
 
 Documentation interactive : http://127.0.0.1:8000/docs
 
+## Démo (soutenance)
+
+Séquence recommandée, à répéter une fois avant la présentation :
+
+1. Vérifier que PostgreSQL tourne : `Get-Service postgresql-x64-16` (statut `Running`).
+2. Activer le venv puis lancer l'API : `uvicorn api.main:app --reload`.
+3. Ouvrir http://127.0.0.1:8000/docs (Swagger UI).
+4. `GET /health` → montre que DB + Tesseract sont bien accessibles (`{"status":"ok",...}`).
+5. `POST /extract` → `Try it out`, uploader une image dans `recto` et une dans `verso` (`data/samples/recto/*.jpeg` et `verso/*.jpeg`), `persist=true`, `Execute`. La réponse JSON montre les champs extraits + `warnings` (désaccords OCR/MRZ éventuels).
+6. `GET /cni/{numero_cni}` avec le numéro renvoyé à l'étape 5 → montre que la donnée est bien relue depuis PostgreSQL (persistance réelle, pas un mock).
+7. (Optionnel, pour montrer la base directement) :
+   ```powershell
+   & "C:\Program Files\PostgreSQL\16\bin\psql.exe" -U postgres -d cni_db -c "SELECT numero_cni, prenom, nom FROM cni_recto;"
+   ```
+
+En cas de souci réseau/matériel le jour J, garder une capture d'écran ou un enregistrement de cette séquence en secours.
+
 ## Tests
 
 ```powershell
