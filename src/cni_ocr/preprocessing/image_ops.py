@@ -25,33 +25,34 @@ def load_image(path: str | Path) -> np.ndarray:
 
 
 def find_card_contour(image: np.ndarray) -> np.ndarray | None:
-    """Détecte le quadrilatère de la carte sur fond contrasté (photo/scan).
+    """Détecte le rectangle (éventuellement incliné) de la carte sur fond
+    contrasté (photo/scan) et renvoie ses 4 coins, ou None si aucun contour
+    plausible n'est trouvé (ex. scan déjà cadré pile sur les bords de l'image).
 
-    Renvoie 4 points (coins) ou None si aucun contour quadrilatéral plausible
-    n'est trouvé (ex. scan déjà cadré pile sur les bords de l'image).
+    Utilise le rectangle englobant minimal (`minAreaRect`) du plus grand
+    contour EXTERNE plutôt qu'un `approxPolyDP` à 4 points exact: le design
+    chargé de la carte (logos, photo, hologramme) fragmente le contour détecté
+    par Canny et empêche presque toujours d'obtenir un quadrilatère propre à
+    4 points — `minAreaRect` est beaucoup plus tolérant à ce bruit interne et
+    ne s'intéresse qu'au contour externe de la carte.
     """
     gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
-    blurred = cv2.GaussianBlur(gray, (5, 5), 0)
-    edges = cv2.Canny(blurred, 50, 150)
-    edges = cv2.dilate(edges, np.ones((5, 5), np.uint8), iterations=1)
+    blurred = cv2.GaussianBlur(gray, (7, 7), 0)
+    edges = cv2.Canny(blurred, 30, 100)
+    edges = cv2.dilate(edges, np.ones((9, 9), np.uint8), iterations=2)
+    edges = cv2.morphologyEx(edges, cv2.MORPH_CLOSE, np.ones((15, 15), np.uint8))
 
-    contours, _ = cv2.findContours(edges, cv2.RETR_LIST, cv2.CHAIN_APPROX_SIMPLE)
+    contours, _ = cv2.findContours(edges, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
     if not contours:
         return None
 
     image_area = image.shape[0] * image.shape[1]
-    candidates = sorted(contours, key=cv2.contourArea, reverse=True)[:5]
+    largest = max(contours, key=cv2.contourArea)
+    if cv2.contourArea(largest) < 0.03 * image_area:
+        return None
 
-    for contour in candidates:
-        area = cv2.contourArea(contour)
-        if area < 0.2 * image_area:
-            continue
-        perimeter = cv2.arcLength(contour, True)
-        approx = cv2.approxPolyDP(contour, 0.02 * perimeter, True)
-        if len(approx) == 4:
-            return approx.reshape(4, 2).astype("float32")
-
-    return None
+    box = cv2.boxPoints(cv2.minAreaRect(largest))
+    return box.astype("float32")
 
 
 def _order_corners(points: np.ndarray) -> np.ndarray:
@@ -112,6 +113,46 @@ def deskew_fallback(image: np.ndarray) -> np.ndarray:
     height, width = image.shape[:2]
     rotation_matrix = cv2.getRotationMatrix2D((width / 2, height / 2), median_angle, 1.0)
     return cv2.warpAffine(image, rotation_matrix, (width, height), flags=cv2.INTER_CUBIC)
+
+
+CARD_ASPECT_RATIO = 85.60 / 53.98  # format ID-1 (ISO/IEC 7810), CNI/CEDEAO standard
+_ASPECT_RATIO_TOLERANCE = 0.35  # marge autour du ratio ID-1 (paysage) ou son inverse (portrait)
+
+
+def _is_plausible_card_crop(image: np.ndarray) -> bool:
+    """Rejette un recadrage dont le ratio largeur/hauteur est trop éloigné du
+    format ID-1 (dans un sens ou l'autre selon l'orientation physique) —
+    signe que `find_card_contour` a mal détecté le contour (ex. bord de carte
+    à faible contraste, comme le bandeau supérieur du verso) plutôt que
+    d'accepter un recadrage manifestement aberrant."""
+    height, width = image.shape[:2]
+    ratio = width / height
+    return (
+        abs(ratio - CARD_ASPECT_RATIO) < _ASPECT_RATIO_TOLERANCE
+        or abs(ratio - 1 / CARD_ASPECT_RATIO) < _ASPECT_RATIO_TOLERANCE
+    )
+
+
+def isolate_card(image: np.ndarray) -> np.ndarray:
+    """Isole et redresse la carte en perspective (proportions naturelles du
+    contour détecté — voir `warp_perspective`), quels que soient la distance
+    et l'angle de prise de vue. Renvoie l'image telle quelle si aucun contour
+    plausible n'est détecté (contour absent, ou ratio largeur/hauteur du
+    recadrage trop éloigné du format ID-1 — cf. `_is_plausible_card_crop`),
+    pour ne pas dégrader le pipeline sur un recadrage manifestement faux.
+
+    Ne force PAS un ratio de sortie fixe: selon l'orientation physique de la
+    carte sur la photo, le contour détecté peut correspondre à une lecture
+    "portrait" ou "paysage" du même rectangle — forcer une largeur de sortie
+    fixe produirait alors une image étirée/déformée plutôt que tournée.
+    L'appelant doit renormaliser la largeur (`resize_canonical`) et corriger
+    la rotation résiduelle (`ocr.engine.correct_orientation`) après coup.
+    """
+    corners = find_card_contour(image)
+    if corners is None:
+        return image
+    warped = warp_perspective(image, corners)
+    return warped if _is_plausible_card_crop(warped) else image
 
 
 def resize_canonical(image: np.ndarray, target_width: int = CANONICAL_WIDTH) -> np.ndarray:
