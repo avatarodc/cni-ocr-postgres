@@ -8,11 +8,9 @@ zones et leur origine.
 """
 from __future__ import annotations
 
-import numpy as np
-
 from cni_ocr.config import RECTO_ZONES
-from cni_ocr.ocr.engine import run_ocr
-from cni_ocr.preprocessing.image_ops import crop_zone, load_image, resize_canonical, to_grayscale
+from cni_ocr.ocr.engine import prepare_card_image, run_ocr
+from cni_ocr.preprocessing.image_ops import crop_zone
 from cni_ocr.structuring.validators import (
     clean_numero_cni,
     clean_sexe,
@@ -36,23 +34,11 @@ _FIELD_OCR_CONFIG: dict[str, tuple[int, str | None]] = {
 }
 
 
-def _prepare_image(path: str) -> np.ndarray:
-    """Grayscale + redimensionnement canonique seulement.
-
-    Empiriquement (voir tests manuels jour 1), le débruitage/contraste (CLAHE +
-    bilateral filter) et le redressement dégradent l'OCR sur des photos déjà
-    nettes et bien cadrées: ils accentuent le filigrane de fond au lieu de
-    l'atténuer. On les réserve donc aux images de moins bonne qualité (cf.
-    preprocess_card, non utilisé ici par défaut).
-    """
-    return to_grayscale(resize_canonical(load_image(path)))
-
-
 def extract_recto_fields(path: str) -> dict[str, object]:
     """Extrait et valide les champs du recto. Renvoie un dict prêt pour upsert_recto
     (clés = colonnes de cni_recto), avec des valeurs `None` pour les champs non
     reconnus plutôt que des valeurs incertaines."""
-    image = _prepare_image(path)
+    image = prepare_card_image(path)
 
     raw: dict[str, str] = {}
     for field, zone in RECTO_ZONES.items():
