@@ -1,9 +1,10 @@
 """Test d'intégration du pipeline complet sur l'échantillon réel disponible.
 
-N'exige pas une exactitude à 100% (l'OCR sur police stylisée a des limites
-connues, cf. report/rapport_projet.md) mais verrouille le comportement sur
-les champs mesurés à 100% de fiabilité lors du calibrage (scripts/run_batch_test.py),
-pour détecter toute régression future du pipeline ou des zones de crop.
+Depuis le passage à EasyOCR (détection de texte + appariement label -> valeur,
+cf. ocr/recto.py), tous les champs texte de sample01 sont exacts à 100% —
+verrouillé ici pour détecter toute régression future du pipeline ou du
+matching label -> valeur (cf. scripts/run_batch_test.py pour la mesure
+multi-échantillons, moins parfaite sur des photos de moindre qualité).
 """
 from __future__ import annotations
 
@@ -28,7 +29,7 @@ def result() -> dict[str, object]:
     return process_cni(str(RECTO_PATH), str(VERSO_PATH))
 
 
-def test_recto_reliable_fields_are_exact(result):
+def test_recto_fields_are_exact(result):
     recto = result["recto"]
     assert recto["numero_cni"] == "12345678901234567"
     assert recto["prenom"] == "IBRAHIMA"
@@ -38,21 +39,21 @@ def test_recto_reliable_fields_are_exact(result):
     assert recto["lieu_naissance"] == "MBAO"
     assert str(recto["date_delivrance"]) == "2017-02-18"
     assert str(recto["date_expiration"]) == "2027-02-17"
+    assert recto["centre_enregistrement"] == "COMMISSARIAT DU POINT E"
     assert recto["adresse_domicile"] == "ZONE EXEMPLE"
 
 
-def test_verso_reliable_fields_are_exact(result):
+def test_verso_fields_are_exact(result):
     verso = result["verso"]
     assert verso["code_pays"] == "SEN"
     assert verso["numero_electeur"] == "900000001"
-    # "region" a régressé (DAKAR -> NAKAR) après l'ajout de l'isolation de
-    # carte: les passages de resize supplémentaires (nécessaires pour la
-    # généralisation à d'autres cadrages photo, cf. rapport) décalent
-    # légèrement les pixels de ce crop précis. Compromis assumé.
-    assert verso["region"] == "NAKAR"
+    assert verso["region"] == "DAKAR"
     assert verso["departement"] == "PIKINE"
     assert verso["arrondissement"] == "THIAROYE"
     assert verso["commune"] == "MBAO"
+    assert verso["lieu_vote"] == "ECOLE ZONE EXEMPLE"
+    assert verso["bureau"] == "16"
+    assert verso["nin"] == "9 999 9999 99999"
     assert verso["numero_cni"] == "12345678901234567"
 
 
@@ -62,7 +63,8 @@ def test_mrz_lines_are_present_even_if_imperfect(result):
     assert verso["mrz_ligne2"]
     assert verso["mrz_ligne3"]
     # ligne2 (date de naissance/sexe/date d'expiration) est fiable à 100% sur
-    # cet échantillon ; ligne1/ligne3 ont des erreurs OCR connues (voir rapport).
+    # cet échantillon ; ligne1/ligne3 ont des erreurs OCR connues (voir rapport) —
+    # la MRZ reste sur Tesseract (voir ocr/verso.py), pas EasyOCR.
     assert verso["mrz_ligne2"] == "9803020M2702179SEN<<<<<<<<<<<2"
 
 

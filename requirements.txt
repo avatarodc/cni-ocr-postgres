@@ -2,6 +2,7 @@ opencv-python-headless
 numpy
 Pillow
 pytesseract
+easyocr
 fastapi
 uvicorn[standard]
 python-multipart

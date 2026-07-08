@@ -70,3 +70,48 @@ MRZ_LINE_ZONES: dict[str, RelativeZone] = {
     "ligne2": RelativeZone(0.02, 0.743, 0.99, 0.803),
     "ligne3": RelativeZone(0.02, 0.820, 0.99, 0.880),
 }
+
+# Mots-clés de labels pour l'extraction par détection de texte (EasyOCR) +
+# appariement label -> valeur (ocr.text_box), qui remplace les RECTO_ZONES/
+# VERSO_ZONES ci-dessus pour la nouvelle stratégie: pas de position fixe,
+# le label est recherché n'importe où sur l'image puis sa valeur déduite par
+# position relative (voir ocr.text_box.find_value_for_label). Chaque champ
+# liste plusieurs variantes pour tolérer une reconnaissance partielle du label.
+RECTO_LABEL_KEYWORDS: dict[str, list[str]] = {
+    # "identite" seul matche aussi le bandeau titre "CARTE D'IDENTITE CEDEAO"
+    # (rencontré avant le vrai label dans l'ordre de lecture) — "de la carte"
+    # ne matche que "N° de la carte d'identité", plus spécifique.
+    "numero_cni": ["de la carte"],
+    "prenom": ["prenoms", "prenom"],
+    "nom": ["nom"],
+    "sexe": ["sexe"],
+    "taille": ["taille"],
+    "lieu_naissance": ["lieu de naissance"],
+    "date_delivrance": ["date de delivrance", "delivrance"],
+    "date_expiration": ["date d'expiration", "expiration"],
+    "centre_enregistrement": ["centre d'enregistrement", "enregistrement"],
+    "adresse_domicile": ["adresse du domicile", "domicile"],
+}
+
+# Labels physiquement présents sur la carte mais dont le champ n'est pas
+# extrait (pas de colonne correspondante dans le DDL, ex. la date de
+# naissance n'est stockée que dans la MRZ côté verso). Sans cette liste, le
+# label "Date de naissance" — non reconnu comme un label suivi (aucun champ
+# ne le cherche) — pouvait être pris à tort pour la VALEUR d'un champ voisin
+# (ex. "Nom") par find_value_for_label, qui ne sait alors pas qu'il s'agit
+# d'un texte de label et non d'une donnée. Voir ocr.text_box.extract_labeled_fields.
+RECTO_DECOY_LABEL_KEYWORDS: list[list[str]] = [
+    ["date de naissance"],
+]
+
+VERSO_LABEL_KEYWORDS: dict[str, list[str]] = {
+    "code_pays": ["code pays"],
+    "numero_electeur": ["numero d'electeur", "electeur"],
+    "region": ["region"],
+    "departement": ["departement"],
+    "arrondissement": ["arrondissement"],
+    "commune": ["commune"],
+    "lieu_vote": ["lieu de vote"],
+    "bureau": ["bureau"],
+    "nin": ["nin"],
+}
