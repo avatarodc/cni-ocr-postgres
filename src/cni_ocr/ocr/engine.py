@@ -12,7 +12,7 @@ import pytesseract
 
 from cni_ocr.config import TESSDATA_PREFIX, TESSERACT_CMD
 from cni_ocr.preprocessing.image_ops import (
-    isolate_card,
+    isolate_card_with_status,
     load_image,
     resize_canonical,
     to_grayscale,
@@ -87,6 +87,49 @@ def correct_orientation(image: np.ndarray) -> np.ndarray:
     return candidates[best_angle]
 
 
+def _crop_to_text_bounds(image: np.ndarray, *, margin_ratio: float = 0.08, bottom_margin_ratio: float = 0.20) -> np.ndarray:
+    """Recadre l'image sur l'enveloppe de tout le texte détecté, avec une marge.
+
+    Filet de sécurité appliqué quand `isolate_card` n'a pas pu isoler
+    géométriquement la carte (bord à faible contraste contre le fond, ex.
+    carte posée sur une feuille blanche/lignée) : sans ce recadrage, la photo
+    brute — avec toute la marge de papier vierge autour de la carte — continue
+    dans le pipeline, et la localisation de la MRZ (elle-même basée sur du
+    texte détecté, cf. ocr.verso._locate_mrz_band) rate sa cible. Le papier
+    vierge autour de la carte ne contient par définition aucun texte
+    détectable : recadrer sur l'enveloppe de tout le texte recentre donc
+    automatiquement sur la carte, sans dépendre de la détection de ses bords
+    géométriques.
+
+    La marge basse est nettement plus généreuse que les autres côtés : la
+    zone MRZ (tout en bas de la carte) est celle qu'EasyOCR détecte le moins
+    bien (police OCR-B, lignes denses en chiffres) — une marge trop juste ici
+    couperait des lignes MRZ réelles mais non détectées par cette première
+    passe, avant même que `_locate_mrz_band` ait sa chance de les localiser.
+    """
+    from cni_ocr.ocr.detection_engine import detect_text  # import différé: évite le chargement du modèle si non nécessaire
+
+    boxes = detect_text(image)
+    if not boxes:
+        return image  # rien détecté : impossible de mieux faire, on garde l'image telle quelle
+
+    height, width = image.shape[:2]
+    x0 = min(box.x0 for box in boxes)
+    y0 = min(box.y0 for box in boxes)
+    x1 = max(box.x1 for box in boxes)
+    y1 = max(box.y1 for box in boxes)
+
+    margin_x = (x1 - x0) * margin_ratio
+    margin_y_top = (y1 - y0) * margin_ratio
+    margin_y_bottom = (y1 - y0) * bottom_margin_ratio
+    x0 = max(0.0, x0 - margin_x)
+    y0 = max(0.0, y0 - margin_y_top)
+    x1 = min(1.0, x1 + margin_x)
+    y1 = min(1.0, y1 + margin_y_bottom)
+
+    return image[int(y0 * height):int(y1 * height), int(x0 * width):int(x1 * width)]
+
+
 def prepare_card_image(path: str) -> np.ndarray:
     """Charge une photo de CNI et la ramène à un cadre standard exploitable
     par les zones de crop calibrées (config.py), quels que soient la distance,
@@ -96,6 +139,9 @@ def prepare_card_image(path: str) -> np.ndarray:
        detection stable, indépendant de la résolution native de la photo) ;
     2. isolement + redressement en perspective de la carte (`isolate_card`) —
        à ce stade la sortie peut être "portrait" si la carte était tournée ;
+    2bis. si l'isolement géométrique a échoué, recadrage de secours sur
+       l'enveloppe du texte détecté (`_crop_to_text_bounds`) — coûte une
+       passe EasyOCR supplémentaire, mais seulement dans ce cas précis ;
     3. renormalisation de la largeur (la rotation à l'étape 5 peut inverser
        largeur/hauteur, d'où un 2e passage à la fin) ;
     4. passage en niveaux de gris (le débruitage/contraste dégradent l'OCR sur
@@ -106,7 +152,9 @@ def prepare_card_image(path: str) -> np.ndarray:
        (toujours calibrées sur un cadre paysage) s'appliquent correctement.
     """
     image = resize_canonical(load_image(path))
-    image = isolate_card(image)
+    image, was_isolated = isolate_card_with_status(image)
+    if not was_isolated:
+        image = _crop_to_text_bounds(image)
     image = resize_canonical(image)
     gray = to_grayscale(image)
     gray = correct_orientation(gray)

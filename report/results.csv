@@ -18,21 +18,51 @@ sample01,commune,MBAO,MBAO,True,True
 sample01,lieu_vote,ECOLE KEUR MBAYE FALL,ECOLE KEUR MBAYE FALL,True,True
 sample01,bureau,16,16,True,True
 sample01,nin,1 769 1998 00087,1 769 1998 00087,True,True
-sample01,mrz_ligne1,I<SEN101199803<020000378<<<<<<,I<SFEN101199803<020000378<<<<<<,True,False
+sample01,mrz_ligne1,I<SEN101199803<020000378<<<<<<,I<SEN101199803<020000378<<<<<<,True,True
 sample01,mrz_ligne2,9803020M2702179SEN<<<<<<<<<<<2,9803020M2702179SEN<<<<<<<<<<<2,True,True
-sample01,mrz_ligne3,GUEYE<<MAMADOU<<<<<<<<<<<<<<<<<,GUEYE<<MAMADOUX<<<<<<<<<<<<<<<,True,False
+sample01,mrz_ligne3,GUEYE<<MAMADOU<<<<<<<<<<<<<<<<<,GUEYE<<MAMADOU<<<<<<<<<<<<<<<<,True,False
 sample02,numero_cni,10119990820000323,,False,False
 sample02,prenom,PAPA BADARA,,False,False
 sample02,nom,NDIAYE,,False,False
-sample02,sexe,M,,False,False
+sample02,sexe,M,M,True,True
 sample02,taille,1.87,,False,False
 sample02,lieu_naissance,DAKAR,,False,False
 sample02,date_delivrance,2018-11-30,,False,False
-sample02,date_expiration,2028-11-29,,False,False
-sample02,centre_enregistrement,P. DE POLICE GRAND YOFF,,False,False
+sample02,date_expiration,2028-11-29,2028-11-29,True,True
+sample02,centre_enregistrement,P. DE POLICE GRAND YOFF,DE POLICE GRAND YoFF,True,False
 sample02,adresse_domicile,ZONE DE CAPTAGE PLLE 106 FT3,,False,False
-sample02,code_pays,SEN,INFORMATIONS,True,False
-sample02,nin,1 751 1999 02231,751 1999 02231,True,False
-sample02,mrz_ligne1,I<SEN101199908<200003232<<<<<<,,False,False
-sample02,mrz_ligne2,9908202M2811291SEN<<<<<<<<<<<4,,False,False
-sample02,mrz_ligne3,NDIAYE<<PAPA<BADARA<<<<<<<<<<<<,,False,False
+sample02,code_pays,SEN,,False,False
+sample02,nin,1 751 1999 02231,1 751 1999 02231,True,True
+sample02,mrz_ligne1,I<SEN101199908<200003232<<<<<<,I<SEN101199908<200003232<<<<<<,True,True
+sample02,mrz_ligne2,9908202M2811291SEN<<<<<<<<<<<4,9908202M2811291SEN<<<<<<<<<<<4,True,True
+sample02,mrz_ligne3,NDIAYE<<PAPA<BADARA<<<<<<<<<<<<,NDI AYE<<PAPA<BADARA<<<<<<<<<<<,True,False
+sample03,numero_cni,10119991017000074,1011999101700007,True,False
+sample03,prenom,SEYDINA MOUHAMMAD,SEYDINA MOUHAMMAD,True,True
+sample03,nom,DIOP,DIOP,True,True
+sample03,sexe,M,M,True,True
+sample03,taille,1.88,1.88,True,True
+sample03,lieu_naissance,DAKAR,DAKAR,True,True
+sample03,date_delivrance,2018-01-25,2018-01-25,True,True
+sample03,date_expiration,2028-01-24,2028-01-24,True,True
+sample03,centre_enregistrement,COMM. DE DIEUPPEUL,COMM DE DIEUPPEUL,True,False
+sample03,adresse_domicile,6059 SICAP LIBERTE 6 DAKAR,6059 SICAP LIBERTE 6 DAKAR,True,True
+sample03,code_pays,SEN,,False,False
+sample03,nin,1 752 1999 01212,1 752 1999 01212,True,True
+sample03,mrz_ligne1,I<SEN101199910<170000746<<<<<<,I<SEN101199910<170000746<<<<<<,True,True
+sample03,mrz_ligne2,9910171M2801245SEN<<<<<<<<<<<0,9910171M2801245SEN<<<<<<<<<<<0,True,True
+sample03,mrz_ligne3,DIOP<<SEYDINA<MOUHAMMAD<<<<<<<,DIOP<<SEYDINA<MOUHAMMADS<<<<<<,True,False
+sample04,numero_cni,10119990820000323,10119990820000323,True,True
+sample04,prenom,PAPA BADARA,PAPA BADARA,True,True
+sample04,nom,NDIAYE,NDIAYE,True,True
+sample04,sexe,M,M,True,True
+sample04,taille,1.87,1.87,True,True
+sample04,lieu_naissance,DAKAR,DAKAR,True,True
+sample04,date_delivrance,2018-11-30,2018-11-30,True,True
+sample04,date_expiration,2028-11-29,2028-11-29,True,True
+sample04,centre_enregistrement,P. DE POLICE GRAND YOFF,DE ROLICE GRAND YOFF,True,False
+sample04,adresse_domicile,ZONE DE CAPTAGE PLLE 106 FT3,ZONE DE CAPTAGE PLLE 106,True,False
+sample04,code_pays,SEN,SEN,True,True
+sample04,nin,1 751 1999 02231,1 751 1999 02231,True,True
+sample04,mrz_ligne1,I<SEN101199908<200003232<<<<<<,1 ,True,False
+sample04,mrz_ligne2,9908202M2811291SEN<<<<<<<<<<<4,NIN4751199902231,True,False
+sample04,mrz_ligne3,NDIAYE<<PAPA<BADARA<<<<<<<<<<<<,<SEN101199908<200003232,True,False

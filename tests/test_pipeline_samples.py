@@ -57,19 +57,18 @@ def test_verso_fields_are_exact(result):
     assert verso["numero_cni"] == "10119980302000037"
 
 
-def test_mrz_lines_are_present_even_if_imperfect(result):
+def test_mrz_lines_are_exact(result):
+    # Depuis la localisation dynamique de la bande MRZ (ocr.verso._locate_mrz_band,
+    # qui remplace une zone relative fixe), les 3 lignes sont désormais exactes
+    # sur cet échantillon — verrouillé pour détecter toute régression sur la
+    # localisation ou la reconnaissance Tesseract de la MRZ.
     verso = result["verso"]
-    assert verso["mrz_ligne1"]
-    assert verso["mrz_ligne2"]
-    assert verso["mrz_ligne3"]
-    # ligne2 (date de naissance/sexe/date d'expiration) est fiable à 100% sur
-    # cet échantillon ; ligne1/ligne3 ont des erreurs OCR connues (voir rapport) —
-    # la MRZ reste sur Tesseract (voir ocr/verso.py), pas EasyOCR.
+    assert verso["mrz_ligne1"] == "I<SEN101199803<020000378<<<<<<"
     assert verso["mrz_ligne2"] == "9803020M2702179SEN<<<<<<<<<<<2"
+    assert verso["mrz_ligne3"] == "GUEYE<<MAMADOU<<<<<<<<<<<<<<<<"
 
 
-def test_cross_validate_flags_mrz_checksum_mismatch(result):
-    # Sur cet échantillon, l'erreur OCR de mrz_ligne1 (caractère inséré) casse
-    # l'alignement des positions et donc le checksum ICAO — cross_validate
-    # doit le signaler plutôt que d'écraser silencieusement la valeur OCR.
-    assert any("checksum" in warning for warning in result["warnings"])
+def test_cross_validate_reports_no_warning_when_everything_agrees(result):
+    # Les 3 lignes MRZ étant désormais exactes, tous les checksums ICAO sont
+    # valides et l'OCR/la MRZ s'accordent partout: aucun avertissement attendu.
+    assert result["warnings"] == []
