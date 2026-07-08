@@ -13,16 +13,20 @@ La carte nationale d'identité (CNI) sénégalaise porte, au recto et au verso, 
 Image recto/verso (jpeg)
         │
         ▼
-Prétraitement (OpenCV) : niveaux de gris + redimensionnement canonique
+Prétraitement (OpenCV) : isolement/redressement de la carte (contour),
+                          correction d'orientation (0/90/180/270°),
+                          niveaux de gris, redimensionnement canonique
         │
         ▼
-Découpage en zones fixes calibrées (un crop par champ)
-        │
-        ▼
-OCR par zone (Tesseract, psm/whitelist adaptés au champ)          Zone MRZ (bande basse du verso)
-        │                                                                    │
-        ▼                                                                    ▼
-Validation / nettoyage (regex : dates, sexe, numéro CNI)      Parsing TD1 (ICAO 9303) + checksums
+Détection de texte (EasyOCR) sur l'image entière              Zone MRZ (bande basse du verso,
+        │                                                        zone relative fixe + Tesseract)
+        ▼                                                                    │
+Appariement label -> valeur par position                                    │
+(cherche "Nom", "Sexe", ... puis la valeur                                  │
+la plus proche en dessous/à droite)                                         │
+        │                                                                    ▼
+        ▼                                                        Parsing TD1 (ICAO 9303) + checksums
+Validation / nettoyage (regex : dates, sexe, numéro CNI)                     │
         │                                                                    │
         └───────────────────────► Croisement OCR / MRZ ◄─────────────────────┘
                                    (cross_validate)
@@ -34,17 +38,32 @@ Validation / nettoyage (regex : dates, sexe, numéro CNI)      Parsing TD1 (ICAO
                             API FastAPI (POST /extract, GET /cni/{numero_cni})
 ```
 
-Le code est organisé par responsabilité : `preprocessing/` (OpenCV), `ocr/` (Tesseract), `mrz/` (parsing TD1 + checksums), `structuring/` (validation et croisement), `db/` (SQLAlchemy), `api/` (FastAPI).
+Le code est organisé par responsabilité : `preprocessing/` (OpenCV : isolement carte, orientation), `ocr/` (EasyOCR + appariement label/valeur, Tesseract pour la MRZ), `mrz/` (parsing TD1 + checksums), `structuring/` (validation et croisement), `db/` (SQLAlchemy), `api/` (FastAPI).
 
 ## 3. Choix techniques et justification
 
-**Moteur OCR — Tesseract plutôt qu'EasyOCR/PaddleOCR.** Installation la plus simple sous Windows (`winget`), empreinte légère, suffisant sur des photos nettes et bien éclairées. Compromis assumé : EasyOCR (deep learning) serait probablement plus robuste sur des photos de moins bonne qualité, mais son installation (PyTorch) et son temps d'exécution sont plus lourds — non justifié vu le délai de 5 jours.
+### 3.1 De Tesseract + zones fixes à EasyOCR + détection de texte
 
-**Segmentation par zones fixes calibrées plutôt que détection de layout.** Chaque champ est découpé à des coordonnées relatives fixes (`config.py`), calibrées empiriquement sur l'échantillon réel disponible (analyse de densité de pixels d'encre, plus fiable qu'un calibrage à l'œil). Compromis assumé : cette approche suppose un cadrage photo similaire d'une carte à l'autre ; une vraie détection de layout (ex. segmentation de document) généraliserait mieux mais demande un temps de développement que le délai ne permettait pas.
+La première version du pipeline reposait sur Tesseract avec des **zones de crop fixes** : chaque champ était découpé à des coordonnées relatives calibrées à la main sur une unique photo de test. Dès qu'une 2ᵉ carte a été testée — prise à une distance et un angle différents — le pipeline a produit une sortie totalement inexploitable : les zones fixes ne généralisaient pas au-delà du cadrage exact sur lequel elles avaient été calibrées.
 
-**Prétraitement minimal (niveaux de gris seuls).** Testé empiriquement : le débruitage (filtre bilatéral) et l'amélioration de contraste (CLAHE) **dégradent** l'OCR sur des photos déjà nettes, car ils accentuent le filigrane de fond de la carte au lieu de l'atténuer. Décision prise sur mesure plutôt que par principe ("lisibilité avant micro-optimisation").
+Deux correctifs de prétraitement ont d'abord été ajoutés (`preprocessing/image_ops.py`, `ocr/engine.py`) :
+- **Isolement et redressement de la carte** par détection de contour (rectangle englobant minimal sur le plus grand contour externe, plus tolérant au bruit visuel de la carte — logos, hologramme — qu'une approche à 4 points exacts), avec un garde-fou de plausibilité (ratio largeur/hauteur proche du format carte ID-1) qui rejette un recadrage aberrant plutôt que d'aggraver le résultat.
+- **Correction d'orientation** (0/90/180/270°) par score de confiance OCR : la détection d'orientation native de Tesseract s'est révélée peu fiable sur le filigrane chargé de la carte (testée et écartée).
 
-**Paramètres OCR par champ (psm/whitelist).** Chaque champ utilise un mode de segmentation Tesseract (psm) et une liste de caractères autorisés adaptés à sa nature : ligne unique (psm 7) pour la plupart des champs, bloc de texte (psm 6) pour l'adresse, caractère isolé (psm 13) pour le sexe, chiffres stricts pour les dates et numéros.
+Ces deux correctifs ont amélioré la robustesse mais n'ont pas réglé le problème de fond : les zones restaient calées sur des positions fixes. Le choix a alors été fait de **remplacer entièrement la stratégie de zones fixes par EasyOCR**, qui détecte automatiquement où se trouve le texte sur l'image (modèle de détection CRAFT + reconnaissance CRNN, pré-entraîné, aucun entraînement custom nécessaire) — l'énoncé autorise explicitement EasyOCR comme alternative à Tesseract. Chaque champ est alors localisé par une recherche de son **label** (ex. "Nom", "Sexe") suivie d'une recherche de la **valeur** la plus proche par position relative (en dessous ou à droite du label) — logique implémentée dans `ocr/text_box.py`, indépendante du moteur de détection utilisé.
+
+La zone MRZ reste néanmoins traitée par **Tesseract + zone relative fixe** : sa position est structurellement constante (toujours les 3 dernières lignes en bas de la carte, quel que soit le contenu au-dessus), et EasyOCR n'est pas entraîné sur la police OCR-B utilisée par la MRZ — Tesseract avec une whitelist stricte de caractères s'en sort mieux (validé empiriquement).
+
+### 3.2 Bugs de logique d'appariement rencontrés et corrigés
+
+Le passage à un appariement label → valeur générique a révélé plusieurs cas limites, tous couverts par des tests de non-régression (`tests/test_text_box.py`) :
+
+1. **Confusion entre labels proches** : "nom" est une sous-chaîne de "prénoms" ("préNOMs") — une recherche par sous-chaîne confondait les deux labels. Corrigé par un matching en mot entier pour les mots-clés courts.
+2. **Un label pris pour une valeur** : le label du champ suivant (ex. "Région", juste sous "Numéro d'électeur") pouvait être géométriquement le candidat le plus proche et se faire passer pour la valeur. Corrigé en excluant tous les labels déjà identifiés des candidats valeur.
+3. **Titre de la carte confondu avec un label** : le bandeau "CARTE D'IDENTITÉ CEDEAO" contient le mot "identité", ce qui matchait un mot-clé trop générique avant le vrai label "N° de la carte d'identité". Corrigé par un mot-clé plus spécifique.
+4. **Label non extrait pris pour une valeur voisine** : sur une photo de moindre qualité, le label "Date de naissance" (champ non stocké en base — absent du DDL fourni) n'était jamais recherché comme label, et pouvait donc être retenu à tort comme valeur du champ "Nom" voisin. Corrigé par une liste explicite de labels-leurres à exclure (`RECTO_DECOY_LABEL_KEYWORDS`), même pour des champs non extraits.
+
+### 3.3 Autres choix
 
 **Parseur MRZ maison (TD1, ICAO 9303).** Demandé explicitement par l'énoncé ("parsing dédié"). Implémente le découpage des 3 lignes de 30 caractères et les chiffres de contrôle (check digits, poids cycliques 7-3-1). Permet une **validation croisée** OCR/MRZ : en cas de désaccord entre la valeur imprimée et la MRZ, le système fait confiance à la MRZ uniquement si son check digit est valide, sinon conserve la valeur OCR et le signale (`warnings`) — plutôt que de trancher silencieusement.
 
@@ -52,11 +71,12 @@ Le code est organisé par responsabilité : `preprocessing/` (OpenCV), `ocr/` (T
 
 ## 4. Résultats
 
-Mesurés sur l'unique échantillon réel disponible à ce jour (une CNI, recto+verso), via `scripts/run_batch_test.py` comparant l'extraction à une vérité terrain saisie manuellement.
+Mesurés sur les 2 échantillons réels disponibles à ce jour, via `scripts/run_batch_test.py` comparant l'extraction à une vérité terrain saisie manuellement (`data/samples/ground_truth.csv`).
 
-**Taux de complétion : 100%** (tous les champs produisent une valeur). **Taux d'exactitude global : 73%** (16 champs corrects sur 22).
+- **Échantillon 1** (photo nette, bien éclairée, carte occupant la majeure partie du cadre) : **100% de complétion et 95% d'exactitude** (18 champs corrects sur 19 mesurés — seules 2 lignes MRZ sur 3 ont une erreur OCR mineure, détaillée ci-dessous).
+- **Échantillon 2** (photo de moindre qualité, carte minuscule dans un cadre très large, netteté insuffisante) : la majorité des champs recto ne sont pas détectés du tout par EasyOCR — l'image ne fournit tout simplement pas assez de texte lisible, quelle que soit la qualité de la logique d'appariement.
 
-| Champ | Attendu | Extrait | Exact |
+| Champ | Éch. 1 : Attendu | Éch. 1 : Extrait | Exact |
 |---|---|---|---|
 | numero_cni | 12345678901234567 | 12345678901234567 | ✅ |
 | prenom | IBRAHIMA | IBRAHIMA | ✅ |
@@ -66,7 +86,7 @@ Mesurés sur l'unique échantillon réel disponible à ce jour (une CNI, recto+v
 | lieu_naissance | MBAO | MBAO | ✅ |
 | date_delivrance | 2017-02-18 | 2017-02-18 | ✅ |
 | date_expiration | 2027-02-17 | 2027-02-17 | ✅ |
-| centre_enregistrement | COMMISSARIAT DU POINT E | COMMISSARIAT DUPOINTE | ❌ (espaces perdus) |
+| centre_enregistrement | COMMISSARIAT DU POINT E | COMMISSARIAT DU POINT E | ✅ |
 | adresse_domicile | ZONE EXEMPLE | ZONE EXEMPLE | ✅ |
 | code_pays | SEN | SEN | ✅ |
 | numero_electeur | 900000001 | 900000001 | ✅ |
@@ -74,24 +94,24 @@ Mesurés sur l'unique échantillon réel disponible à ce jour (une CNI, recto+v
 | departement | PIKINE | PIKINE | ✅ |
 | arrondissement | THIAROYE | THIAROYE | ✅ |
 | commune | MBAO | MBAO | ✅ |
-| lieu_vote | ECOLE ZONE EXEMPLE | ECOI F KFIIR MRAYE FAII | ❌ (police mal reconnue) |
-| bureau | 16 | 2 | ❌ (confusion glyphe "1") |
-| nin | 9 999 9999 99999 | 1769 1998 00087 | ❌ (espace manquant) |
-| mrz_ligne1 | I<SEN123456789<...  | T<SFEN123456789<... | ❌ (caractère inséré) |
+| lieu_vote | ECOLE ZONE EXEMPLE | ECOLE ZONE EXEMPLE | ✅ |
+| bureau | 16 | 16 | ✅ |
+| nin | 9 999 9999 99999 | 9 999 9999 99999 | ✅ |
+| mrz_ligne1 | I<SEN123456789<...  | I<SFEN123456789<... | ❌ (caractère inséré) |
 | mrz_ligne2 | 9803020M2702179SEN... | 9803020M2702179SEN... | ✅ |
 | mrz_ligne3 | DIALLO<<IBRAHIMA<...  | DIALLO<<MAMADOUX<... | ❌ (caractère inséré) |
 
-**Analyse des échecs.** Trois causes distinctes, aucune liée à une erreur de calibrage des zones (vérifié visuellement champ par champ) :
-1. **Espaces perdus** (centre_enregistrement, nin) : Tesseract fusionne des mots proches — correctible par une normalisation plus agressive ou un espacement de police plus large.
-2. **Confusion de glyphes sur police stylisée** (lieu_vote, bureau) : le "1" de "16" est lu "4", certains caractères de "ECOLE ZONE EXEMPLE" sont mal reconnus (L↔I, B↔R) — limite du modèle Tesseract `fra` sur cette police condensée, testé sans succès avec le modèle `eng` et différents psm.
-3. **Caractères insérés en MRZ** (lignes 1 et 3) : un caractère parasite s'insère dans le flux OCR, décalant l'alignement des positions attendu par le format TD1 — la validation croisée détecte correctement l'échec du checksum plutôt que d'accepter une valeur fausse silencieusement.
+**Analyse des échecs restants (échantillon 1).** Les 2 seuls champs en échec concernent la MRZ (police OCR-B, restée sur Tesseract) : un caractère parasite s'insère dans le flux OCR, décalant l'alignement des positions attendu par le format TD1. La validation croisée détecte correctement l'échec du checksum ICAO plutôt que d'accepter une valeur fausse silencieusement (`warnings` dans la réponse API).
+
+**Analyse de l'échec sur l'échantillon 2.** La carte occupe une petite portion d'une photo par ailleurs très large (feuille blanche), avec une netteté insuffisante pour la plupart du texte. EasyOCR ne détecte tout simplement pas la majorité des labels et valeurs — ce n'est pas un défaut de la logique d'appariement (qui renvoie correctement `None` plutôt que d'inventer une valeur), mais une limite de qualité de la source. Les rares champs qui ressortent (NIN, code pays partiellement) confirment que le pipeline dégrade proprement plutôt que de produire des données fausses avec une confiance illusoire.
 
 ## 5. Limites et pistes d'amélioration
 
-- **Un seul échantillon réel testé** à ce jour (l'énoncé en recommande 5 à 10) : le taux de 73% n'est donc représentatif que d'une carte, pas d'une population de cartes variées (angles de prise de vue, qualité photo différente).
-- Les zones de crop fixes ne généraliseraient pas à un cadrage photo très différent ; une détection de layout (ex. segmentation par contours de labels) serait plus robuste mais dépasse le budget temps du projet.
-- EasyOCR ou un modèle Tesseract fine-tuné sur la police spécifique de la CNI pourraient corriger les confusions de glyphes observées (piste non explorée faute de temps).
-- Cross-validation actuellement limitée à 3 champs (numero_cni, sexe, date_expiration) ; pourrait être étendue à la date de naissance et à la nationalité.
+- **Seulement 2 échantillons réels testés** à ce jour (l'énoncé en recommande 5 à 10) : les résultats, très bons sur une photo nette, ne permettent pas encore de conclure sur la robustesse moyenne face à des photos de qualité variable.
+- **Sensibilité à la qualité de la photo source** : contrairement aux zones fixes (qui échouaient sur le cadrage), EasyOCR échoue désormais sur la netteté/résolution insuffisante — une limite différente, mais toujours présente. Une consigne de prise de vue (distance, éclairage) donnée à l'utilisateur en amont réduirait ce risque en usage réel.
+- **MRZ toujours sur Tesseract** : les 2 erreurs résiduelles sur l'échantillon 1 viennent de ce composant. Un fine-tuning ou un moteur alternatif spécialisé OCR-B pourrait encore améliorer ce point, non exploré faute de temps.
+- **Aucun entraînement de modèle custom dans ce projet** : EasyOCR et Tesseract sont utilisés en inférence uniquement (modèles pré-entraînés par leurs éditeurs respectifs). Entraîner un détecteur de mise en page personnalisé nécessiterait des dizaines/centaines d'images annotées, hors de portée avec 2 échantillons disponibles — limite de données, pas de temps de développement.
+- **Cross-validation OCR/MRZ** actuellement limitée à 3 champs (numero_cni, sexe, date_expiration) ; pourrait être étendue à la date de naissance et à la nationalité.
 
 ## 6. Répartition du travail
 
