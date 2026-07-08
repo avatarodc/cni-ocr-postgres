@@ -148,11 +148,26 @@ def isolate_card(image: np.ndarray) -> np.ndarray:
     L'appelant doit renormaliser la largeur (`resize_canonical`) et corriger
     la rotation résiduelle (`ocr.engine.correct_orientation`) après coup.
     """
+    cropped, _ = isolate_card_with_status(image)
+    return cropped
+
+
+def isolate_card_with_status(image: np.ndarray) -> tuple[np.ndarray, bool]:
+    """Variante de `isolate_card` qui indique en plus si un recadrage a
+    effectivement été appliqué (`True`) ou si l'image d'origine a été
+    renvoyée telle quelle faute de contour plausible (`False`).
+
+    Utilisée par `ocr.engine.prepare_card_image` pour décider d'appliquer un
+    filet de sécurité supplémentaire (recadrage sur l'enveloppe du texte
+    détecté) uniquement quand l'isolement géométrique a échoué — inutile de
+    le faire quand il a déjà réussi."""
     corners = find_card_contour(image)
     if corners is None:
-        return image
+        return image, False
     warped = warp_perspective(image, corners)
-    return warped if _is_plausible_card_crop(warped) else image
+    if not _is_plausible_card_crop(warped):
+        return image, False
+    return warped, True
 
 
 def resize_canonical(image: np.ndarray, target_width: int = CANONICAL_WIDTH) -> np.ndarray:

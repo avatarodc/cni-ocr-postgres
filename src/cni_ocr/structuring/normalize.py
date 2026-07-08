@@ -32,19 +32,28 @@ def cross_validate(
 
 
 def _cross_check_numero_cni(recto: dict[str, object], mrz: Td1ParseResult, warnings: list[str]) -> None:
+    """Le champ MRZ `numero_document` fait 9 caractères (largeur fixe du
+    format ICAO TD1), alors que le numéro imprimé sur la CNI sénégalaise en
+    fait 17-18 : la MRZ encode systématiquement les 9 premiers chiffres du
+    numéro complet, jamais le numéro complet lui-même (vérifié empiriquement
+    sur plusieurs cartes réelles). Les deux valeurs ne sont donc jamais
+    directement substituables : on les compare en préfixe, et on ne remplace
+    JAMAIS l'OCR par la MRZ (qui serait alors une régression — un numéro
+    tronqué remplaçant un numéro complet et correct), seulement l'inverse
+    (compléter un OCR manquant)."""
     ocr_value = recto.get("numero_cni")
     mrz_value = mrz.numero_document or None
 
-    if ocr_value and mrz_value and ocr_value != mrz_value:
-        if mrz.numero_document_valide:
-            warnings.append(
-                f"numero_cni: désaccord OCR ({ocr_value}) / MRZ ({mrz_value}), MRZ retenu (checksum valide)"
-            )
-            recto["numero_cni"] = mrz_value
-        else:
-            warnings.append(
-                f"numero_cni: désaccord OCR ({ocr_value}) / MRZ ({mrz_value}), OCR conservé (checksum MRZ invalide)"
-            )
+    if ocr_value and mrz_value:
+        if not ocr_value.startswith(mrz_value):
+            if mrz.numero_document_valide:
+                warnings.append(
+                    f"numero_cni: préfixe MRZ ({mrz_value}) absent du numéro OCR ({ocr_value}), OCR conservé"
+                )
+            else:
+                warnings.append(
+                    f"numero_cni: désaccord OCR ({ocr_value}) / MRZ ({mrz_value}), OCR conservé (checksum MRZ invalide)"
+                )
     elif not ocr_value and mrz_value and mrz.numero_document_valide:
         recto["numero_cni"] = mrz_value
 

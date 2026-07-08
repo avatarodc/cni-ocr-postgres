@@ -119,6 +119,7 @@ def find_value_for_label(
     max_horizontal_gap: float = 0.15,
     horizontal_tolerance: float = 0.05,
     same_row_y_tolerance: float = 0.02,
+    vertical_overlap_tolerance: float = 0.025,
 ) -> TextBox | None:
     """Trouve la valeur associée à un label, parmi deux dispositions observées
     sur la CNI: valeur sur la même ligne à droite (ex. "NIN  1751...") ou
@@ -133,6 +134,14 @@ def find_value_for_label(
     et le comparer à un score "en dessous" fait parfois gagner à tort un
     candidat en dessous plus proche en distance brute mais sans rapport
     (ex. le label du champ suivant).
+
+    `vertical_overlap_tolerance` autorise la valeur à chevaucher légèrement
+    le bas du label (au lieu d'exiger un dessous strict) : la boîte EasyOCR
+    d'un label inclut parfois un peu de marge basse (descendantes de police),
+    ce qui peut faire chevaucher de 1 à 2% la ligne suivante même quand les
+    deux textes sont visuellement bien séparés — un seuil à 0 ratait alors
+    des valeurs pourtant correctement positionnées (ex. numéro de carte juste
+    sous son label).
     """
     same_row_candidates = [
         (box.x0 - label.x1, box)
@@ -151,7 +160,7 @@ def find_value_for_label(
         for box in boxes
         if box is not label
         and box.text.strip() != label.text.strip()
-        and box.y0 >= label.y1 - 0.01
+        and box.y0 >= label.y1 - vertical_overlap_tolerance
         and box.y0 - label.y1 <= max_vertical_gap
         and box.x0 <= label.x1 + horizontal_tolerance
         and box.x1 >= label.x0 - horizontal_tolerance

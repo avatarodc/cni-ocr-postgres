@@ -1,8 +1,13 @@
-"""Outil interactif de calibrage des zones de crop (RECTO_ZONES / VERSO_ZONES / MRZ_LINE_ZONES).
+"""Outil de débogage : dessine une zone à la souris et imprime ses coordonnées relatives.
+
+Hérité de l'époque des zones de crop fixes (RECTO_ZONES/VERSO_ZONES/MRZ_LINE_ZONES,
+abandonnées au profit d'EasyOCR + appariement label -> valeur, voir ocr/recto.py).
+Reste utile pour inspecter visuellement une zone de l'image pendant un débogage
+ponctuel (ex. vérifier où tombe la bande MRZ détectée par _locate_mrz_band).
 
 Affiche l'image prétraitée (redressée, largeur canonique) et laisse dessiner un
 rectangle à la souris pour chaque champ demandé. Imprime les coordonnées
-relatives (0.0-1.0) à copier dans src/cni_ocr/config.py.
+relatives (0.0-1.0) correspondantes.
 
 Usage:
     python scripts/calibrate_zones.py data/samples/recto/exemple1.jpg numero_cni prenom nom ...

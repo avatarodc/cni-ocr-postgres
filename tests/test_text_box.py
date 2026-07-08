@@ -72,6 +72,19 @@ def test_find_value_below_label():
     assert result is value
 
 
+def test_find_value_below_label_tolerates_slight_bbox_overlap():
+    # Reproduit un cas réel: la boîte EasyOCR du label "N de la carte
+    # didentite" (y1=0.253) chevauche de 1.1% la valeur juste en dessous
+    # (y0=0.242) à cause de la marge basse incluse dans sa bounding box —
+    # sans tolérance, la valeur était ratée alors qu'elle est bien positionnée.
+    label = _box("N de la carte didentite", 0.33, 0.211, 0.60, 0.253)
+    value = _box("1 01 19990101 00099", 0.33, 0.242, 0.65, 0.296)
+
+    result = find_value_for_label([label, value], label)
+
+    assert result is value
+
+
 def test_find_value_to_the_right_of_label():
     label = _box("NIN", 0.35, 0.55, 0.39, 0.59)
     value = _box("9 999 9999 99999", 0.40, 0.552, 0.65, 0.59)
