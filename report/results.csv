@@ -7,32 +7,32 @@ sample01,taille,1.85,1.85,True,True
 sample01,lieu_naissance,MBAO,MBAO,True,True
 sample01,date_delivrance,2017-02-18,2017-02-18,True,True
 sample01,date_expiration,2027-02-17,2027-02-17,True,True
-sample01,centre_enregistrement,COMMISSARIAT DU POINT E,COMMISSARIAT DUPOINTE,True,False
+sample01,centre_enregistrement,COMMISSARIAT DU POINT E,COMMISSARIAT DU POINT E,True,True
 sample01,adresse_domicile,KEUR MBAYE FALL,KEUR MBAYE FALL,True,True
 sample01,code_pays,SEN,SEN,True,True
 sample01,numero_electeur,102529882,102529882,True,True
-sample01,region,DAKAR,NAKAR,True,False
+sample01,region,DAKAR,DAKAR,True,True
 sample01,departement,PIKINE,PIKINE,True,True
 sample01,arrondissement,THIAROYE,THIAROYE,True,True
 sample01,commune,MBAO,MBAO,True,True
-sample01,lieu_vote,ECOLE KEUR MBAYE FALL,ECOI E KFIIR MRAVYE FAII,True,False
-sample01,bureau,16,35 0,True,False
-sample01,nin,1 769 1998 00087,1769 1998 00087,True,False
+sample01,lieu_vote,ECOLE KEUR MBAYE FALL,ECOLE KEUR MBAYE FALL,True,True
+sample01,bureau,16,16,True,True
+sample01,nin,1 769 1998 00087,1 769 1998 00087,True,True
 sample01,mrz_ligne1,I<SEN101199803<020000378<<<<<<,I<SFEN101199803<020000378<<<<<<,True,False
 sample01,mrz_ligne2,9803020M2702179SEN<<<<<<<<<<<2,9803020M2702179SEN<<<<<<<<<<<2,True,True
 sample01,mrz_ligne3,GUEYE<<MAMADOU<<<<<<<<<<<<<<<<<,GUEYE<<MAMADOUX<<<<<<<<<<<<<<<,True,False
-sample02,numero_cni,10119990820000323,40119990820000373,True,False
-sample02,prenom,PAPA BADARA,PAPA BADARA,True,True
-sample02,nom,NDIAYE,NDiayEe - \,True,False
-sample02,sexe,M,M,True,True
-sample02,taille,1.87,1.87,True,True
-sample02,lieu_naissance,DAKAR,DAKA,True,False
-sample02,date_delivrance,2018-11-30,2018-11-30,True,True
+sample02,numero_cni,10119990820000323,,False,False
+sample02,prenom,PAPA BADARA,,False,False
+sample02,nom,NDIAYE,,False,False
+sample02,sexe,M,,False,False
+sample02,taille,1.87,,False,False
+sample02,lieu_naissance,DAKAR,,False,False
+sample02,date_delivrance,2018-11-30,,False,False
 sample02,date_expiration,2028-11-29,,False,False
-sample02,centre_enregistrement,P. DE POLICE GRAND YOFF,P. DE POLICE GRAND YOFF,True,True
-sample02,adresse_domicile,ZONE DE CAPTAGE PLLE 106 FT3,"ZQNÈ DE CAPTAGE FLHE "" == %",True,False
-sample02,code_pays,SEN,15 4,True,False
-sample02,nin,1 751 1999 02231,0,True,False
+sample02,centre_enregistrement,P. DE POLICE GRAND YOFF,,False,False
+sample02,adresse_domicile,ZONE DE CAPTAGE PLLE 106 FT3,,False,False
+sample02,code_pays,SEN,INFORMATIONS,True,False
+sample02,nin,1 751 1999 02231,751 1999 02231,True,False
 sample02,mrz_ligne1,I<SEN101199908<200003232<<<<<<,,False,False
 sample02,mrz_ligne2,9908202M2811291SEN<<<<<<<<<<<4,,False,False
 sample02,mrz_ligne3,NDIAYE<<PAPA<BADARA<<<<<<<<<<<<,,False,False
