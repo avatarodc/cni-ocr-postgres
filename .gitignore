@@ -9,4 +9,6 @@ data/samples/recto/*
 data/samples/verso/*
 !data/samples/recto/.gitkeep
 !data/samples/verso/.gitkeep
+data/samples/ground_truth.csv
 report/*.pdf
+report/results.csv

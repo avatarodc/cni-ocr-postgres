@@ -80,10 +80,10 @@ Mesurés sur les 4 échantillons réels disponibles à ce jour (4 cartes différ
 
 | Échantillon | Qualité photo | Résultat |
 |---|---|---|
-| 1 (Gueye) | Nette, bien cadrée | **100% exact** — tous les champs recto/verso/MRZ corrects, zéro avertissement |
-| 2 (Ndiaye, v1) | Faible netteté, carte minuscule dans un grand cadre | Recto largement incomplet (texte illisible pour EasyOCR) ; MRZ néanmoins quasi parfaite grâce à la localisation dynamique |
-| 3 (Diop) | Nette | Recto quasi parfait (1 chiffre manqué sur le numéro de carte) ; MRZ quasi parfaite ; champs électoraux absents (carte "non inscrite au fichier électoral", normal) |
-| 4 (Ndiaye, v2 — même carte que l'éch. 2, photo bien recadrée) | Nette | Recto quasi parfait ; MRZ mal localisée (voir limite ci-dessous) |
+| 1 | Nette, bien cadrée | **100% exact** — tous les champs recto/verso/MRZ corrects, zéro avertissement |
+| 2 | Faible netteté, carte minuscule dans un grand cadre | Recto largement incomplet (texte illisible pour EasyOCR) ; MRZ néanmoins quasi parfaite grâce à la localisation dynamique |
+| 3 | Nette | Recto quasi parfait (1 chiffre manqué sur le numéro de carte) ; MRZ quasi parfaite ; champs électoraux absents (carte "non inscrite au fichier électoral", normal) |
+| 4 (même carte que l'éch. 2, photo bien recadrée) | Nette | Recto quasi parfait ; MRZ mal localisée (voir limite ci-dessous) |
 
 **Écarts observés (hors nul), la plupart mineurs (ponctuation/espacement, pas des erreurs de fond) :**
 - `mrz_ligne3` : caractère de remplissage (`<`) en nombre légèrement différent sur 3 des 4 échantillons — négligeable pour le parsing TD1 (tolérant, voir §3.3).

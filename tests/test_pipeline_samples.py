@@ -1,13 +1,18 @@
 """Test d'intégration du pipeline complet sur l'échantillon réel disponible.
 
-Depuis le passage à EasyOCR (détection de texte + appariement label -> valeur,
-cf. ocr/recto.py), tous les champs texte de sample01 sont exacts à 100% —
-verrouillé ici pour détecter toute régression future du pipeline ou du
-matching label -> valeur (cf. scripts/run_batch_test.py pour la mesure
-multi-échantillons, moins parfaite sur des photos de moindre qualité).
+L'image (data/samples/recto|verso/sample01_*) est une vraie pièce d'identité
+et n'est jamais commitée (voir .gitignore) : ce test ne s'exécute donc que
+localement, sur la machine où l'échantillon a été déposé. Les assertions
+vérifient le FORMAT attendu de chaque champ plutôt que sa valeur littérale,
+pour ne jamais faire dépendre le dépôt public de données personnelles
+réelles — la vérification d'exactitude complète (valeur par valeur) se fait
+localement via scripts/run_batch_test.py + data/samples/ground_truth.csv
+(non commité, contient des données personnelles réelles).
 """
 from __future__ import annotations
 
+import datetime as dt
+import re
 from pathlib import Path
 
 import pytest
@@ -29,46 +34,48 @@ def result() -> dict[str, object]:
     return process_cni(str(RECTO_PATH), str(VERSO_PATH))
 
 
-def test_recto_fields_are_exact(result):
+def test_recto_fields_have_expected_format(result):
     recto = result["recto"]
-    assert recto["numero_cni"] == "12345678901234567"
-    assert recto["prenom"] == "IBRAHIMA"
-    assert recto["nom"] == "DIALLO"
-    assert recto["sexe"] == "M"
-    assert recto["taille"] == 1.85
-    assert recto["lieu_naissance"] == "MBAO"
-    assert str(recto["date_delivrance"]) == "2017-02-18"
-    assert str(recto["date_expiration"]) == "2027-02-17"
-    assert recto["centre_enregistrement"] == "COMMISSARIAT DU POINT E"
-    assert recto["adresse_domicile"] == "ZONE EXEMPLE"
+    assert re.fullmatch(r"\d{10,20}", recto["numero_cni"])
+    assert recto["prenom"] and recto["prenom"].isupper()
+    assert recto["nom"] and recto["nom"].isupper()
+    assert recto["sexe"] in ("M", "F")
+    assert 0.5 <= recto["taille"] <= 2.5
+    assert recto["lieu_naissance"] and recto["lieu_naissance"].isupper()
+    assert isinstance(recto["date_delivrance"], dt.date)
+    assert isinstance(recto["date_expiration"], dt.date)
+    assert recto["date_expiration"] > recto["date_delivrance"]
+    assert recto["centre_enregistrement"]
+    assert recto["adresse_domicile"]
 
 
-def test_verso_fields_are_exact(result):
+def test_verso_fields_have_expected_format(result):
     verso = result["verso"]
     assert verso["code_pays"] == "SEN"
-    assert verso["numero_electeur"] == "900000001"
-    assert verso["region"] == "DAKAR"
-    assert verso["departement"] == "PIKINE"
-    assert verso["arrondissement"] == "THIAROYE"
-    assert verso["commune"] == "MBAO"
-    assert verso["lieu_vote"] == "ECOLE ZONE EXEMPLE"
-    assert verso["bureau"] == "16"
-    assert verso["nin"] == "9 999 9999 99999"
-    assert verso["numero_cni"] == "12345678901234567"
+    assert re.fullmatch(r"\d+", verso["numero_electeur"])
+    assert verso["region"] and verso["region"].isupper()
+    assert verso["departement"] and verso["departement"].isupper()
+    assert verso["arrondissement"] and verso["arrondissement"].isupper()
+    assert verso["commune"] and verso["commune"].isupper()
+    assert verso["lieu_vote"]
+    assert re.fullmatch(r"\d+", verso["bureau"])
+    assert re.fullmatch(r"[\d ]+", verso["nin"])
+    assert verso["numero_cni"] == result["recto"]["numero_cni"]
 
 
-def test_mrz_lines_are_exact(result):
-    # Depuis la localisation dynamique de la bande MRZ (ocr.verso._locate_mrz_band,
-    # qui remplace une zone relative fixe), les 3 lignes sont désormais exactes
-    # sur cet échantillon — verrouillé pour détecter toute régression sur la
-    # localisation ou la reconnaissance Tesseract de la MRZ.
+def test_mrz_lines_have_expected_td1_format(result):
+    # 30 caractères, alphabet MRZ strict (A-Z/0-9/'<') pour chaque ligne —
+    # verrouille la localisation dynamique de la bande MRZ et la
+    # reconnaissance Tesseract sans dépendre du contenu réel de la carte.
     verso = result["verso"]
-    assert verso["mrz_ligne1"] == "I<SEN123456789<020000378<<<<<<"
-    assert verso["mrz_ligne2"] == "9803020M2702179SEN<<<<<<<<<<<2"
-    assert verso["mrz_ligne3"] == "DIALLO<<IBRAHIMA<<<<<<<<<<<<<<<<"
+    mrz_line_re = re.compile(r"[A-Z0-9<]{28,32}")
+    assert mrz_line_re.fullmatch(verso["mrz_ligne1"])
+    assert mrz_line_re.fullmatch(verso["mrz_ligne2"])
+    assert mrz_line_re.fullmatch(verso["mrz_ligne3"])
+    assert "<<" in verso["mrz_ligne3"]  # séparateur nom/prénoms
 
 
 def test_cross_validate_reports_no_warning_when_everything_agrees(result):
-    # Les 3 lignes MRZ étant désormais exactes, tous les checksums ICAO sont
-    # valides et l'OCR/la MRZ s'accordent partout: aucun avertissement attendu.
+    # Sur cet échantillon, tous les checksums ICAO sont valides et l'OCR/la
+    # MRZ s'accordent partout: aucun avertissement attendu.
     assert result["warnings"] == []
