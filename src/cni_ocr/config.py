@@ -21,12 +21,37 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
+# Sur macOS avec le Python de python.org, le bundle de certificats CA n'est pas
+# configuré par défaut : urllib ne peut alors pas vérifier le TLS et le
+# téléchargement des modèles EasyOCR (au premier /extract) échoue avec
+# CERTIFICATE_VERIFY_FAILED. On pointe SSL_CERT_FILE vers le bundle certifi
+# (dépendance déjà installée) s'il n'est pas déjà défini par l'environnement.
+if not os.environ.get("SSL_CERT_FILE"):
+    try:
+        import certifi
+
+        os.environ["SSL_CERT_FILE"] = certifi.where()
+    except ImportError:  # pragma: no cover - certifi est une dépendance
+        pass
+
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
 TESSERACT_CMD = os.environ.get("TESSERACT_CMD", r"C:\Program Files\Tesseract-OCR\tesseract.exe")
 TESSDATA_PREFIX = os.environ.get("TESSDATA_PREFIX", str(PROJECT_ROOT / "tessdata"))
 
 DATABASE_URL = os.environ.get("DATABASE_URL", "postgresql+psycopg2://postgres@127.0.0.1:5432/cni_db")
+
+# Origines autorisées pour le CORS (frontend Vite en dev). Configurable via
+# CORS_ORIGINS (liste séparée par des virgules) ; défaut = dev server Vite
+# sur ses deux hôtes usuels (localhost et 127.0.0.1, que le navigateur traite
+# comme des origines distinctes).
+CORS_ORIGINS: list[str] = [
+    origin.strip()
+    for origin in os.environ.get(
+        "CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173"
+    ).split(",")
+    if origin.strip()
+]
 
 CANONICAL_WIDTH = 1200
 

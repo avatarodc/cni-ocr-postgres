@@ -5,20 +5,52 @@ import shutil
 import tempfile
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException, UploadFile
+from fastapi import FastAPI, HTTPException, Response, UploadFile
+from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
-from cni_ocr.config import TESSERACT_CMD
-from cni_ocr.db.repository import get_by_numero_cni, list_recto, upsert_recto, upsert_verso
+from cni_ocr.config import CORS_ORIGINS, TESSERACT_CMD
+from cni_ocr.db.repository import (
+    count_recto,
+    get_by_numero_cni,
+    get_stats,
+    get_verso_by_numero_cni,
+    list_recto,
+    update_recto_fields,
+    update_verso_fields,
+    upsert_recto,
+    upsert_verso,
+)
 from cni_ocr.db.session import engine, get_session
 from cni_ocr.pipeline import process_cni
-from cni_ocr.schemas import CniExtractionResponse, CniRectoOut, CniVersoOut, HealthResponse
+from cni_ocr.schemas import (
+    CniDetailOut,
+    CniExtractionResponse,
+    CniRectoOut,
+    CniUpdateIn,
+    CniVersoOut,
+    HealthResponse,
+    StatsResponse,
+)
 
 app = FastAPI(
     title="OCR CNI Sénégal",
     description="Extraction OCR + MRZ des champs de la CNI sénégalaise, persistance PostgreSQL.",
     version="0.1.0",
+)
+
+# Sans CORS, le navigateur bloque tout appel du frontend Vite (origine
+# différente du backend). On autorise explicitement les origines de confiance
+# configurées via CORS_ORIGINS. `expose_headers` rend X-Total-Count lisible
+# côté frontend pour la pagination (cf. GET /cni).
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=CORS_ORIGINS,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+    expose_headers=["X-Total-Count"],
 )
 
 _ALLOWED_CONTENT_TYPES = {"image/jpeg", "image/png"}
@@ -114,6 +146,28 @@ async def extract(recto: UploadFile, verso: UploadFile, persist: bool = True) ->
     )
 
 
+@app.get("/stats", response_model=StatsResponse)
+def stats() -> StatsResponse:
+    """Statistiques pour le dashboard : total, créées aujourd'hui, par région."""
+    with get_session() as session:
+        return StatsResponse(**get_stats(session))
+
+
+@app.get("/cni", response_model=list[CniRectoOut])
+def list_cni(response: Response, offset: int = 0, limit: int = 20, search: str | None = None) -> list[CniRectoOut]:
+    """Liste paginée des CNI déjà persistées.
+
+    `search` (optionnel) filtre, insensible à la casse, sur numero_cni/nom/prenom.
+    Le total (indépendant de la pagination) est renvoyé dans le header
+    `X-Total-Count`, pour ne pas modifier le corps (tableau JSON) — exploitable
+    par le frontend pour la pagination.
+    """
+    with get_session() as session:
+        total = count_recto(session, search)
+        response.headers["X-Total-Count"] = str(total)
+        return [CniRectoOut.model_validate(r) for r in list_recto(session, offset, limit, search)]
+
+
 @app.get("/cni/{numero_cni}", response_model=CniRectoOut)
 def get_cni(numero_cni: str) -> CniRectoOut:
     """Relit les champs recto d'une CNI déjà persistée. 404 si absente."""
@@ -124,8 +178,45 @@ def get_cni(numero_cni: str) -> CniRectoOut:
         return CniRectoOut.model_validate(recto)
 
 
-@app.get("/cni", response_model=list[CniRectoOut])
-def list_cni(offset: int = 0, limit: int = 20) -> list[CniRectoOut]:
-    """Liste paginée des CNI déjà persistées."""
+@app.get("/cni/{numero_cni}/detail", response_model=CniDetailOut)
+def get_cni_detail(numero_cni: str) -> CniDetailOut:
+    """Fiche complète (recto + verso) d'une CNI déjà persistée. 404 si absente."""
     with get_session() as session:
-        return [CniRectoOut.model_validate(r) for r in list_recto(session, offset, limit)]
+        recto = get_by_numero_cni(session, numero_cni)
+        if recto is None:
+            raise HTTPException(status_code=404, detail=f"Aucune CNI enregistrée pour {numero_cni!r}")
+        verso = get_verso_by_numero_cni(session, numero_cni)
+        return CniDetailOut(
+            recto=CniRectoOut.model_validate(recto),
+            # Verso théoriquement toujours présent (upsert conjoint à l'extraction) ;
+            # on renvoie un verso vide plutôt que 500 si la ligne manque.
+            verso=CniVersoOut.model_validate(verso) if verso is not None else CniVersoOut(),
+        )
+
+
+@app.patch("/cni/{numero_cni}", response_model=CniDetailOut)
+def patch_cni(numero_cni: str, updates: CniUpdateIn) -> CniDetailOut:
+    """Correction manuelle post-extraction des champs recto et/ou verso.
+
+    Corps : champs partiels (validés comme à l'extraction : sexe M/F, dates ISO,
+    taille plausible). Renvoie la fiche complète mise à jour.
+    404 si la carte est inconnue, 422 si une validation échoue.
+    """
+    with get_session() as session:
+        recto = get_by_numero_cni(session, numero_cni)
+        if recto is None:
+            raise HTTPException(status_code=404, detail=f"Aucune CNI enregistrée pour {numero_cni!r}")
+
+        if updates.recto is not None:
+            # exclude_unset : ne touche que les champs réellement transmis
+            # (distingue "absent" de "envoyé à null" pour effacer un champ).
+            update_recto_fields(session, numero_cni, updates.recto.model_dump(exclude_unset=True))
+        if updates.verso is not None:
+            update_verso_fields(session, numero_cni, updates.verso.model_dump(exclude_unset=True))
+
+        recto = get_by_numero_cni(session, numero_cni)
+        verso = get_verso_by_numero_cni(session, numero_cni)
+        return CniDetailOut(
+            recto=CniRectoOut.model_validate(recto),
+            verso=CniVersoOut.model_validate(verso) if verso is not None else CniVersoOut(),
+        )

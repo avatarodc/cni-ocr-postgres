@@ -12,3 +12,5 @@ pydantic>=2
 python-dateutil
 python-dotenv
 pytest
+httpx
+certifi

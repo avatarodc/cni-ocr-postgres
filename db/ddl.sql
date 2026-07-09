@@ -12,7 +12,8 @@ CREATE TABLE IF NOT EXISTS cni_recto (
     date_delivrance        DATE,
     date_expiration        DATE,
     centre_enregistrement  VARCHAR(150),
-    adresse_domicile       TEXT
+    adresse_domicile       TEXT,
+    created_at             TIMESTAMP NOT NULL DEFAULT now()
 );
 
 CREATE TABLE IF NOT EXISTS cni_verso (
@@ -30,5 +31,6 @@ CREATE TABLE IF NOT EXISTS cni_verso (
     mrz_ligne1        VARCHAR(44),
     mrz_ligne2        VARCHAR(44),
     mrz_ligne3        VARCHAR(44),
+    created_at        TIMESTAMP NOT NULL DEFAULT now(),
     UNIQUE (numero_cni)
 );

@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import datetime as dt
 
-from sqlalchemy import CHAR, TEXT, Date, ForeignKey, Numeric, String
+from sqlalchemy import CHAR, TEXT, Date, DateTime, ForeignKey, Numeric, String, func
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 
@@ -25,6 +25,9 @@ class CniRecto(Base):
     date_expiration: Mapped[dt.date | None] = mapped_column(Date)
     centre_enregistrement: Mapped[str | None] = mapped_column(String(150))
     adresse_domicile: Mapped[str | None] = mapped_column(TEXT)
+    created_at: Mapped[dt.datetime] = mapped_column(
+        DateTime, nullable=False, server_default=func.now()
+    )
 
     verso: Mapped["CniVerso | None"] = relationship(back_populates="recto", uselist=False)
 
@@ -48,5 +51,8 @@ class CniVerso(Base):
     mrz_ligne1: Mapped[str | None] = mapped_column(String(44))
     mrz_ligne2: Mapped[str | None] = mapped_column(String(44))
     mrz_ligne3: Mapped[str | None] = mapped_column(String(44))
+    created_at: Mapped[dt.datetime] = mapped_column(
+        DateTime, nullable=False, server_default=func.now()
+    )
 
     recto: Mapped["CniRecto"] = relationship(back_populates="verso")
