@@ -10,7 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
-from cni_ocr.config import CORS_ORIGINS, TESSERACT_CMD
+from cni_ocr.config import CORS_ORIGIN_REGEX, CORS_ORIGINS, TESSERACT_CMD
 from cni_ocr.db.repository import (
     count_recto,
     get_by_numero_cni,
@@ -47,6 +47,7 @@ app = FastAPI(
 app.add_middleware(
     CORSMiddleware,
     allow_origins=CORS_ORIGINS,
+    allow_origin_regex=CORS_ORIGIN_REGEX or None,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

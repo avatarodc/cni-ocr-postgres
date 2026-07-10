@@ -41,17 +41,26 @@ TESSDATA_PREFIX = os.environ.get("TESSDATA_PREFIX", str(PROJECT_ROOT / "tessdata
 
 DATABASE_URL = os.environ.get("DATABASE_URL", "postgresql+psycopg2://postgres@127.0.0.1:5432/cni_db")
 
-# Origines autorisées pour le CORS (frontend Vite en dev). Configurable via
-# CORS_ORIGINS (liste séparée par des virgules) ; défaut = dev server Vite
-# sur ses deux hôtes usuels (localhost et 127.0.0.1, que le navigateur traite
-# comme des origines distinctes).
+# Origines autorisées pour le CORS (frontend en dev). Configurable via
+# CORS_ORIGINS (liste séparée par des virgules). Le port du dev server de ce
+# projet est 8080 (imposé par @lovable.dev/vite-tanstack-config), avec repli
+# automatique si occupé ; 5173 (Vite standard) est aussi listé par tolérance.
 CORS_ORIGINS: list[str] = [
     origin.strip()
     for origin in os.environ.get(
-        "CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173"
+        "CORS_ORIGINS",
+        "http://localhost:8080,http://127.0.0.1:8080,http://localhost:5173,http://127.0.0.1:5173",
     ).split(",")
     if origin.strip()
 ]
+
+# En dev, le port du frontend peut varier (repli 8081... si 8080 est occupé).
+# Ce regex autorise tout localhost/127.0.0.1 quel que soit le port, pour ne pas
+# rejouer au chat et à la souris avec les ports. À VIDER en production
+# (CORS_ORIGIN_REGEX="") pour ne conserver que la liste blanche CORS_ORIGINS.
+CORS_ORIGIN_REGEX: str = os.environ.get(
+    "CORS_ORIGIN_REGEX", r"https?://(localhost|127\.0\.0\.1):\d+"
+)
 
 CANONICAL_WIDTH = 1200
 

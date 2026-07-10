@@ -605,13 +605,17 @@ En pratique, toute personne qui connaît l’URL de l’API peut appeler les rou
 
 ✅ CORS est désormais activé (`CORSMiddleware` dans [api/main.py](api/main.py)).
 
-Les origines autorisées sont configurables via la variable d’environnement `CORS_ORIGINS` (liste séparée par des virgules). Valeur par défaut = dev server Vite :
+Les origines autorisées sont configurables via deux variables d’environnement :
+
+- `CORS_ORIGINS` : liste blanche explicite (séparée par des virgules). Le dev server du frontend écoute sur **8080** (imposé par `@lovable.dev/vite-tanstack-config`, avec repli 8081… si le port est occupé) ; 5173 reste listé par tolérance.
+- `CORS_ORIGIN_REGEX` : regex autorisant tout `localhost`/`127.0.0.1` quel que soit le port (défaut `https?://(localhost|127\.0\.0\.1):\d+`), pour absorber le port variable du dev server.
 
 ```
-CORS_ORIGINS=http://localhost:5173,http://127.0.0.1:5173
+CORS_ORIGINS=http://localhost:8080,http://127.0.0.1:8080,http://localhost:5173,http://127.0.0.1:5173
+CORS_ORIGIN_REGEX=https?://(localhost|127\.0\.0\.1):\d+
 ```
 
-`localhost` et `127.0.0.1` sont traités comme des origines distinctes par le navigateur : les deux sont autorisés par défaut. Le header `X-Total-Count` (pagination `GET /cni`) est exposé via `expose_headers`. En production, restreindre `CORS_ORIGINS` aux domaines HTTPS de confiance.
+Le header `X-Total-Count` (pagination `GET /cni`) est exposé via `expose_headers`. **En production**, vider `CORS_ORIGIN_REGEX` et restreindre `CORS_ORIGINS` aux domaines HTTPS de confiance.
 
 ### 4.3 Sécurité générale
 
