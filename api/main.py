@@ -25,6 +25,7 @@ from cni_ocr.db.repository import (
 from cni_ocr.db.session import engine, get_session
 from cni_ocr.pipeline import process_cni
 from cni_ocr.schemas import (
+    CniCreateIn,
     CniDetailOut,
     CniExtractionResponse,
     CniRectoOut,
@@ -177,6 +178,27 @@ def get_cni(numero_cni: str) -> CniRectoOut:
         if recto is None:
             raise HTTPException(status_code=404, detail=f"Aucune CNI enregistrée pour {numero_cni!r}")
         return CniRectoOut.model_validate(recto)
+
+
+@app.post("/cni", response_model=CniDetailOut)
+def create_cni(payload: CniCreateIn) -> CniDetailOut:
+    """Enregistre (upsert) une carte extraite après vérification manuelle.
+
+    Utilisé quand l'extraction a été faite avec `persist=false` : le frontend
+    envoie ici les champs recto+verso validés/corrigés pour les persister.
+    Réenregistrer un `numero_cni` existant met la carte à jour (upsert).
+    Mêmes validations métier qu'à l'extraction ; 422 si invalide.
+    """
+    numero = payload.recto.numero_cni
+    with get_session() as session:
+        upsert_recto(session, payload.recto.model_dump())
+        upsert_verso(session, {**payload.verso.model_dump(), "numero_cni": numero})
+        recto = get_by_numero_cni(session, numero)
+        verso = get_verso_by_numero_cni(session, numero)
+        return CniDetailOut(
+            recto=CniRectoOut.model_validate(recto),
+            verso=CniVersoOut.model_validate(verso) if verso is not None else CniVersoOut(),
+        )
 
 
 @app.get("/cni/{numero_cni}/detail", response_model=CniDetailOut)

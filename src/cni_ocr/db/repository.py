@@ -11,10 +11,32 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
-from cni_ocr.db.models import CniRecto, CniVerso
+from cni_ocr.db.models import Base, CniRecto, CniVerso
+
+
+def _fit_to_columns(model: type[Base], data: dict) -> dict:
+    """Tronque les valeurs texte dépassant la largeur de leur colonne.
+
+    Filet de sécurité : un artefact OCR anormalement long (ex. un bout de
+    bandeau titre capté à la place d'un champ court) ne doit jamais faire
+    échouer l'INSERT avec StringDataRightTruncation (-> 500). On préfère
+    stocker une valeur tronquée, corrigeable ensuite via PATCH, plutôt que de
+    perdre toute l'extraction. Les validateurs métier restent la première
+    ligne de défense (ils annulent les valeurs manifestement fausses).
+    """
+    columns = model.__table__.columns
+    fitted = {}
+    for key, value in data.items():
+        if isinstance(value, str) and key in columns:
+            length = getattr(columns[key].type, "length", None)
+            if length is not None and len(value) > length:
+                value = value[:length]
+        fitted[key] = value
+    return fitted
 
 
 def upsert_recto(session: Session, data: dict) -> CniRecto:
+    data = _fit_to_columns(CniRecto, data)
     stmt = insert(CniRecto).values(**data)
     update_cols = {c: stmt.excluded[c] for c in data if c != "numero_cni"}
     stmt = stmt.on_conflict_do_update(index_elements=["numero_cni"], set_=update_cols)
@@ -25,6 +47,7 @@ def upsert_recto(session: Session, data: dict) -> CniRecto:
 
 
 def upsert_verso(session: Session, data: dict) -> CniVerso:
+    data = _fit_to_columns(CniVerso, data)
     stmt = insert(CniVerso).values(**data)
     update_cols = {c: stmt.excluded[c] for c in data if c != "numero_cni"}
     stmt = stmt.on_conflict_do_update(index_elements=["numero_cni"], set_=update_cols)

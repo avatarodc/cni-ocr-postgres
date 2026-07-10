@@ -28,6 +28,13 @@ def cross_validate(
     if not verso.get("nin") and mrz.optionnel1:
         verso["nin"] = mrz.optionnel1
 
+    # La MRZ (ligne 1, positions 2-4) porte le code pays émetteur de façon
+    # fiable : on l'utilise en repli quand l'OCR du recto n'a pas pu le lire.
+    if not verso.get("code_pays"):
+        mrz_code = (mrz.code_pays or "").strip().upper()
+        if len(mrz_code) == 3 and mrz_code.isalpha():
+            verso["code_pays"] = mrz_code
+
     return warnings
 
 

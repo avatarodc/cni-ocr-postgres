@@ -80,6 +80,45 @@ def seeded_card():
     _delete_test_card()
 
 
+# --- POST /cni (enregistrement après vérification) -----------------------
+
+
+def test_create_cni_persists_and_returns_detail(client):
+    _delete_test_card()
+    try:
+        response = client.post(
+            "/cni",
+            json={
+                "recto": {"numero_cni": TEST_NUMERO, "prenom": "AWA", "nom": "BA", "sexe": "F"},
+                "verso": {"code_pays": "SEN", "region": "THIES"},
+            },
+        )
+        assert response.status_code == 200, response.text
+        body = response.json()
+        assert body["recto"]["prenom"] == "AWA"
+        assert body["verso"]["region"] == "THIES"
+        # Réellement persistée : relisible via /detail
+        assert client.get(f"/cni/{TEST_NUMERO}/detail").status_code == 200
+    finally:
+        _delete_test_card()
+
+
+def test_create_cni_requires_numeric_numero(client):
+    response = client.post("/cni", json={"recto": {"numero_cni": "ABC"}, "verso": {}})
+    assert response.status_code == 422
+
+
+def test_create_cni_upserts_existing(client, seeded_card):
+    # Réenregistrer un numéro existant met à jour (upsert), ne duplique pas.
+    response = client.post(
+        "/cni",
+        json={"recto": {"numero_cni": seeded_card, "prenom": "NOUVEAU"}, "verso": {"region": "FATICK"}},
+    )
+    assert response.status_code == 200
+    assert response.json()["recto"]["prenom"] == "NOUVEAU"
+    assert response.json()["verso"]["region"] == "FATICK"
+
+
 # --- GET /cni/{numero}/detail (1.2) --------------------------------------
 
 

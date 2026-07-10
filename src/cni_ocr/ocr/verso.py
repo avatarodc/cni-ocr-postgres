@@ -25,7 +25,7 @@ from cni_ocr.ocr.detection_engine import detect_text
 from cni_ocr.ocr.engine import prepare_card_image, run_ocr
 from cni_ocr.ocr.text_box import TextBox, extract_labeled_fields
 from cni_ocr.preprocessing.image_ops import crop_zone
-from cni_ocr.structuring.validators import clean_text
+from cni_ocr.structuring.validators import clean_code_pays, clean_text
 
 _MRZ_WHITELIST = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789<"
 _NIN_RE = re.compile(r"[\d ]+")
@@ -61,6 +61,7 @@ def extract_verso_fields(path: str) -> dict[str, object]:
 
     cleaned = {field: clean_text(value) for field, value in raw.items()}
     cleaned["nin"] = _clean_nin(cleaned["nin"])
+    cleaned["code_pays"] = clean_code_pays(cleaned.get("code_pays"))
     return cleaned
 
 

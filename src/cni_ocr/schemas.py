@@ -5,9 +5,9 @@ from __future__ import annotations
 
 import datetime as dt
 
-from pydantic import BaseModel, ConfigDict, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from cni_ocr.structuring.validators import SEXE_VALIDES
+from cni_ocr.structuring.validators import NUMERO_CNI_RE, SEXE_VALIDES
 
 # Plage de taille plausible (en mètres), alignée sur parse_taille (validators.py).
 _TAILLE_MIN, _TAILLE_MAX = 0.5, 2.5
@@ -144,3 +144,29 @@ class CniUpdateIn(BaseModel):
 
     recto: CniRectoUpdate | None = None
     verso: CniVersoUpdate | None = None
+
+
+class CniRectoIn(CniRectoUpdate):
+    """Recto complet pour la création/enregistrement (`numero_cni` requis)."""
+
+    numero_cni: str
+
+    @field_validator("numero_cni")
+    @classmethod
+    def _validate_numero_cni(cls, value: str) -> str:
+        if not NUMERO_CNI_RE.match(value):
+            raise ValueError("numero_cni doit être numérique (10 à 20 chiffres)")
+        return value
+
+
+class CniCreateIn(BaseModel):
+    """Corps du POST /cni : enregistre une carte extraite (après vérification).
+
+    Reprend les validations métier de l'extraction ; `verso` réutilise le même
+    schéma que la mise à jour (tous champs optionnels, y compris les lignes MRZ).
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    recto: CniRectoIn
+    verso: CniVersoUpdate = Field(default_factory=CniVersoUpdate)

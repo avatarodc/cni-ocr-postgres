@@ -37,6 +37,14 @@ Puis renseigner dans `.env` : `TESSERACT_CMD` (chemin de l'exécutable) et `TESS
 python db\init_db.py
 ```
 
+> **Base existante** : appliquer la migration ajoutant la colonne `created_at`
+> (nécessaire à `GET /stats`), idempotente :
+> `psql "$DATABASE_URL" -f db/migrations/001_add_created_at.sql`
+
+> **macOS / Linux** : activer le venv avec `source .venv/bin/activate`. Le
+> téléchargement des modèles EasyOCR (premier `/extract`) est géré
+> automatiquement (bundle certifi, cf. `config.py`).
+
 ## Lancer l'API
 
 ```powershell
@@ -61,6 +69,21 @@ Séquence recommandée, à répéter une fois avant la présentation :
    ```
 
 En cas de souci réseau/matériel le jour J, garder une capture d'écran ou un enregistrement de cette séquence en secours.
+
+## API & intégration frontend
+
+En plus de `GET /health`, `POST /extract`, `GET /cni`, `GET /cni/{numero_cni}`,
+l'API expose désormais pour le frontend :
+
+- `GET /cni/{numero_cni}/detail` — fiche complète recto + verso
+- `PATCH /cni/{numero_cni}` — correction manuelle partielle (mêmes validations)
+- `GET /stats` — KPIs (total, cartes du jour, répartition par région)
+- `GET /cni?search=…` — recherche (numéro/nom/prénom) + header `X-Total-Count`
+- CORS activé (variables `CORS_ORIGINS` / `CORS_ORIGIN_REGEX`)
+
+Détails, exemples JSON et schémas : voir [BACKEND_CONTEXT.md](BACKEND_CONTEXT.md).
+Le frontend qui consomme cette API est dans `../cni-scan-verify` (React/Vite ;
+son `README.md` décrit le lancement conjoint des deux serveurs).
 
 ## Tests
 

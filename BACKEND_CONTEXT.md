@@ -341,6 +341,32 @@ Synchrone, lecture DB.
 
 ---
 
+### 2.4bis POST /cni
+
+Enregistre (upsert) une carte **après vérification manuelle**. Sert au flux où l'extraction est faite avec `persist=false` : le frontend affiche l'écran de vérification, puis envoie ici les champs recto+verso validés/corrigés pour les persister.
+
+- Méthode : POST
+- Chemin complet : `/cni`
+- Corps : `application/json`, schéma `CniCreateIn` (`recto` avec `numero_cni` **requis**, `verso` optionnel — tous deux acceptant les mêmes champs que l'extraction, MRZ incluse).
+
+Mêmes validations métier que l'extraction (`numero_cni` numérique 10-20, `sexe` ∈ {M,F}, `taille` plausible, dates ISO). Réenregistrer un `numero_cni` existant **met à jour** la carte (upsert, pas de doublon).
+
+#### Exemple de requête
+
+```json
+{
+  "recto": { "numero_cni": "10119980302000037", "prenom": "MAMADOU", "nom": "GUEYE", "sexe": "M" },
+  "verso": { "code_pays": "SEN", "region": "DAKAR", "mrz_ligne1": "I<SEN101199803<020000378<<<<<<" }
+}
+```
+
+#### Réponses
+
+- 200 OK : fiche complète enregistrée (même format que `GET /cni/{numero_cni}/detail`).
+- 422 : validation échouée (ex. `numero_cni` non numérique, `sexe` hors {M,F}).
+
+---
+
 ### 2.5 GET /cni/{numero_cni}/detail
 
 Renvoie la fiche **complète** d’une carte persistée : recto + verso (contrairement à `GET /cni/{numero_cni}` qui ne renvoie que le recto, toujours disponible).

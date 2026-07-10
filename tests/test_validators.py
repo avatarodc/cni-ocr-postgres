@@ -4,6 +4,7 @@ from __future__ import annotations
 import datetime as dt
 
 from cni_ocr.structuring.validators import (
+    clean_code_pays,
     clean_numero_cni,
     clean_sexe,
     clean_text,
@@ -66,3 +67,15 @@ def test_parse_taille_accepts_centimeters_from_ocr():
 def test_parse_taille_rejects_out_of_range():
     assert parse_taille("12,0") is None
     assert parse_taille("999cm") is None
+
+
+def test_clean_code_pays_accepts_three_letters():
+    assert clean_code_pays("SEN") == "SEN"
+    assert clean_code_pays("sen") == "SEN"
+
+
+def test_clean_code_pays_rejects_ocr_garbage():
+    # Cas réel : le label "Code pays" capté sur le bandeau "INFORMATIONS ELECTORALES".
+    assert clean_code_pays("NFORMATIONS ELECTORALES") is None
+    assert clean_code_pays("SE") is None
+    assert clean_code_pays(None) is None

@@ -12,6 +12,7 @@ import re
 
 NUMERO_CNI_RE = re.compile(r"^\d{10,20}$")  # VARCHAR(20) en base ; carte CEDEAO réelle = 17 chiffres
 SEXE_VALIDES = {"M", "F"}
+CODE_PAYS_RE = re.compile(r"^[A-Z]{3}$")  # ISO 3166-1 alpha-3 (ex. "SEN"), colonne CHAR(3)
 
 _DATE_SEPARATORS_RE = re.compile(r"[.\-\s]")
 _DATE_RE = re.compile(r"^(\d{2})/(\d{2})/(\d{4})$")
@@ -32,6 +33,21 @@ def clean_numero_cni(raw: str | None) -> str | None:
     candidate = re.sub(r"[^0-9OoIl]", "", raw)
     candidate = candidate.translate(str.maketrans({"O": "0", "o": "0", "I": "1", "l": "1"}))
     return candidate if NUMERO_CNI_RE.match(candidate) else None
+
+
+def clean_code_pays(raw: str | None) -> str | None:
+    """Valide le code pays (3 lettres, ex. 'SEN'); None sinon.
+
+    L'OCR du verso confond parfois le label 'Code pays' avec un morceau du
+    bandeau titre (ex. 'INFORMATIONS ELECTORALES') : on ne garde que les
+    lettres et on n'accepte la valeur que si elle fait exactement 3 lettres
+    (jamais de valeur devinée). Évite aussi l'insertion d'une chaîne trop
+    longue dans la colonne CHAR(3) (qui provoquait une erreur SQL).
+    """
+    if raw is None:
+        return None
+    candidate = re.sub(r"[^A-Za-z]", "", raw).upper()
+    return candidate if CODE_PAYS_RE.match(candidate) else None
 
 
 def clean_sexe(raw: str | None) -> str | None:
