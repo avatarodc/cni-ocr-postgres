@@ -23,8 +23,33 @@ load_dotenv()
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
-TESSERACT_CMD = os.environ.get("TESSERACT_CMD", r"C:\Program Files\Tesseract-OCR\tesseract.exe")
-TESSDATA_PREFIX = os.environ.get("TESSDATA_PREFIX", str(PROJECT_ROOT / "tessdata"))
+
+def _read_path_env(name: str, default: str) -> str:
+    """Lit une variable d'environnement censée contenir un chemin de fichier,
+    et détecte tôt une corruption connue : un antislash suivi de 't'/'n'/'r'
+    dans un chemin Windows (ex. "...OCR\tesseract.exe") peut être interprété
+    comme un caractère spécial (tabulation, retour à la ligne...) par certains
+    lecteurs de .env, remplaçant silencieusement une partie du chemin par ce
+    caractère — le programme échoue alors bien plus loin avec une erreur
+    cryptique ("Tesseract not found") qui ne pointe jamais vers la vraie
+    cause. Un caractère de contrôle dans un chemin n'étant jamais légitime,
+    on lève ici une erreur explicite et actionnable dès le chargement de la
+    config plutôt que de laisser planter le pipeline en profondeur.
+    """
+    value = os.environ.get(name, default)
+    if any(c in value for c in ("\t", "\n", "\r")):
+        raise ValueError(
+            f"La variable d'environnement {name} contient un caractère de contrôle "
+            f"(tabulation/retour à la ligne) — signe que le chemin a été corrompu dans "
+            f"le fichier .env (ex. \"\\t\" interprété comme une tabulation au lieu d'un "
+            f"antislash littéral). Corrige le fichier .env en utilisant des slashs (/) "
+            f"plutôt que des antislashs (\\), ex: C:/Program Files/Tesseract-OCR/tesseract.exe"
+        )
+    return value
+
+
+TESSERACT_CMD = _read_path_env("TESSERACT_CMD", r"C:\Program Files\Tesseract-OCR\tesseract.exe")
+TESSDATA_PREFIX = _read_path_env("TESSDATA_PREFIX", str(PROJECT_ROOT / "tessdata"))
 
 DATABASE_URL = os.environ.get("DATABASE_URL", "postgresql+psycopg2://postgres@127.0.0.1:5432/cni_db")
 
