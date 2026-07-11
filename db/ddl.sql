@@ -36,3 +36,14 @@ CREATE TABLE IF NOT EXISTS cni_verso (
     mrz_ligne3        VARCHAR(44),
     UNIQUE (numero_cni)
 );
+
+-- Migration idempotente : `CREATE TABLE IF NOT EXISTS` ci-dessus n'ajoute
+-- date_creation que sur une base neuve — sur une base déjà créée avant
+-- l'ajout de cette colonne (ex. par un coéquipier ayant cloné le projet
+-- plus tôt), la table existe déjà et CREATE TABLE ne fait rien. Sans cette
+-- ligne, relancer `python db/init_db.py` chez lui/elle ne corrige rien, et
+-- toute requête touchant date_creation (GET /cni, GET /stats) échoue avec
+-- une erreur PostgreSQL "column does not exist" — remontée par le
+-- navigateur comme une erreur CORS trompeuse (un 500 non géré n'a pas les
+-- en-têtes CORS, que CORS soit correctement configuré ou non).
+ALTER TABLE cni_recto ADD COLUMN IF NOT EXISTS date_creation TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP;
