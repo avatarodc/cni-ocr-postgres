@@ -92,11 +92,19 @@ def health() -> HealthResponse:
     )
 
 
-async def _save_upload_to_tempfile(upload: UploadFile, tmp_dir: Path) -> Path:
+async def _save_upload_to_tempfile(upload: UploadFile, tmp_dir: Path, base_name: str) -> Path:
     """Valide (type MIME, taille) puis écrit un UploadFile sur disque.
 
     Le contenu est relu depuis une requête HTTP externe: on ne lui fait jamais
     confiance sans validation (type et taille) avant de le passer à OpenCV/Tesseract.
+
+    Le nom de destination est entièrement recalculé (`base_name` fixe + extension
+    validée) plutôt que de réutiliser `upload.filename` tel quel : un nom de
+    fichier fourni par le client est une donnée externe non fiable, qui pourrait
+    contenir une séquence de traversée de chemin (`../..`) ou des caractères
+    posant problème plus loin dans le pipeline (accents non gérés par certaines
+    API de fichier sous Windows) — n'en garder que l'extension, elle-même
+    contrôlée, élimine les deux risques.
     """
     if upload.content_type not in _ALLOWED_CONTENT_TYPES:
         raise HTTPException(
@@ -104,7 +112,10 @@ async def _save_upload_to_tempfile(upload: UploadFile, tmp_dir: Path) -> Path:
             detail=f"Type de fichier non supporté: {upload.content_type} (jpeg/png attendus)",
         )
 
-    destination = tmp_dir / f"{upload.filename or 'upload'}"
+    suffix = Path(upload.filename or "").suffix.lower()
+    if suffix not in (".jpg", ".jpeg", ".png"):
+        suffix = ".jpg" if upload.content_type == "image/jpeg" else ".png"
+    destination = tmp_dir / f"{base_name}{suffix}"
     size = 0
     with destination.open("wb") as buffer:
         while chunk := await upload.read(1024 * 1024):
@@ -128,8 +139,8 @@ async def extract(recto: UploadFile, verso: UploadFile, persist: bool = True) ->
     """
     with tempfile.TemporaryDirectory() as tmp:
         tmp_dir = Path(tmp)
-        recto_path = await _save_upload_to_tempfile(recto, tmp_dir)
-        verso_path = await _save_upload_to_tempfile(verso, tmp_dir)
+        recto_path = await _save_upload_to_tempfile(recto, tmp_dir, "recto")
+        verso_path = await _save_upload_to_tempfile(verso, tmp_dir, "verso")
 
         result = process_cni(str(recto_path), str(verso_path))
 

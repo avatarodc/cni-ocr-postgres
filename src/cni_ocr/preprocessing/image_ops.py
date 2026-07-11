@@ -18,7 +18,23 @@ from cni_ocr.config import CANONICAL_WIDTH, RelativeZone
 
 
 def load_image(path: str | Path) -> np.ndarray:
-    image = cv2.imread(str(path))
+    """Charge une image depuis le disque, robuste aux chemins contenant des
+    caractères non-ASCII (accents, apostrophes).
+
+    `cv2.imread(str(path))` échoue silencieusement (renvoie None, pas
+    d'exception) sur Windows dès que le chemin contient un caractère
+    accentué — ex. un fichier uploadé nommé "carte d'identité.png" — car son
+    ouverture de fichier interne n'est pas Unicode-safe sur cette plateforme.
+    On contourne en lisant les octets via l'API fichier de Python (qui gère
+    l'Unicode correctement) puis en décodant l'image en mémoire avec OpenCV.
+    """
+    path = Path(path)
+    try:
+        raw_bytes = path.read_bytes()
+    except OSError as exc:
+        raise FileNotFoundError(f"Image illisible ou introuvable: {path}") from exc
+
+    image = cv2.imdecode(np.frombuffer(raw_bytes, dtype=np.uint8), cv2.IMREAD_COLOR)
     if image is None:
         raise FileNotFoundError(f"Image illisible ou introuvable: {path}")
     return image
