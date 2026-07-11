@@ -70,7 +70,11 @@ def _database_is_reachable() -> bool:
         with engine.connect() as connection:
             connection.execute(text("SELECT 1"))
         return True
-    except SQLAlchemyError:
+    except (SQLAlchemyError, UnicodeDecodeError):
+        # UnicodeDecodeError: psycopg2 échoue à décoder en UTF-8 un message
+        # d'erreur serveur localisé (accents) quand l'authentification est
+        # refusée — ce n'est pas une SQLAlchemyError, donc sans ce cas
+        # explicite /health plantait (500) au lieu de renvoyer "degraded".
         return False
 
 

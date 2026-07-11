@@ -40,6 +40,20 @@ def apply_ddl(database_url: str) -> None:
             "Vérifiez que PostgreSQL est démarré et que la base existe "
             "(CREATE DATABASE cni_db;)."
         ) from exc
+    except UnicodeDecodeError as exc:
+        raise RuntimeError(
+            "Connexion PostgreSQL refusée, avec un message d'erreur illisible "
+            "(psycopg2 n'a pas pu décoder la réponse du serveur en UTF-8). C'est "
+            "un symptôme connu : PostgreSQL a refusé la connexion (mot de passe "
+            "incorrect, utilisateur ou base inexistants...) et a renvoyé un message "
+            "d'erreur localisé contenant des accents, dans un encodage (souvent "
+            "Windows-1252) que psycopg2 tente à tort de décoder en UTF-8 avant même "
+            "que la vraie erreur ne soit lisible. Pour voir le vrai message, testez la "
+            "même connexion avec psql, ex.: "
+            "psql -U postgres -h 127.0.0.1 -p 5432 -d cni_db "
+            "— puis corrigez DATABASE_URL dans .env ou créez la base/l'utilisateur "
+            "manquant selon ce message."
+        ) from exc
     finally:
         engine.dispose()
 
