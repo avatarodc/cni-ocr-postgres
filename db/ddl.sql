@@ -1,5 +1,8 @@
 -- Schéma PostgreSQL pour l'extraction OCR de la CNI sénégalaise.
--- Reprend telle quelle la structure imposée par le cahier des charges (§4).
+-- Reprend telle quelle la structure imposée par le cahier des charges (§4),
+-- plus une colonne additive (date_creation) nécessaire au tableau de bord du
+-- frontend (statistiques "cartes ajoutées aujourd'hui") — n'existait pas dans
+-- l'énoncé, ajoutée sans toucher aux colonnes demandées.
 
 CREATE TABLE IF NOT EXISTS cni_recto (
     id                     SERIAL PRIMARY KEY,
@@ -12,7 +15,8 @@ CREATE TABLE IF NOT EXISTS cni_recto (
     date_delivrance        DATE,
     date_expiration        DATE,
     centre_enregistrement  VARCHAR(150),
-    adresse_domicile       TEXT
+    adresse_domicile       TEXT,
+    date_creation          TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
 CREATE TABLE IF NOT EXISTS cni_verso (

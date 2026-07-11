@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import datetime as dt
 
-from sqlalchemy import CHAR, TEXT, Date, ForeignKey, Numeric, String
+from sqlalchemy import CHAR, TEXT, Date, ForeignKey, Numeric, String, TIMESTAMP, func
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 
@@ -25,6 +25,11 @@ class CniRecto(Base):
     date_expiration: Mapped[dt.date | None] = mapped_column(Date)
     centre_enregistrement: Mapped[str | None] = mapped_column(String(150))
     adresse_domicile: Mapped[str | None] = mapped_column(TEXT)
+    # Additive, absente de l'énoncé : nécessaire aux statistiques du frontend
+    # (cartes ajoutées aujourd'hui). Jamais fournie par le pipeline OCR — la
+    # valeur par défaut PostgreSQL s'applique à l'insertion, et upsert_recto()
+    # ne la touche jamais lors d'une mise à jour (absente du dict `data`).
+    date_creation: Mapped[dt.datetime] = mapped_column(TIMESTAMP, server_default=func.current_timestamp())
 
     verso: Mapped["CniVerso | None"] = relationship(back_populates="recto", uselist=False)
 
